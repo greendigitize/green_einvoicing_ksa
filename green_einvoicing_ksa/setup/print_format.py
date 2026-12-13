@@ -1,0 +1,56 @@
+import frappe
+
+PRINT_FORMAT_NAME = "Green ZATCA Invoice"
+POS_PRINT_FORMAT_NAME = "Green ZATCA POS Invoice"
+RETIRED = ("Green ZATCA Invoice Compact",)
+
+
+def ensure_print_format():
+	path = frappe.get_app_path("green_einvoicing_ksa", "templates", "print_formats", "green_zatca_invoice.html")
+	with open(path, encoding="utf-8") as f:
+		html = f.read()
+
+	for name, doctype in ((PRINT_FORMAT_NAME, "Sales Invoice"), (POS_PRINT_FORMAT_NAME, "POS Invoice")):
+		if not frappe.db.exists("DocType", doctype):
+			continue
+		if frappe.db.exists("Print Format", name):
+			# keep the template current after app updates; never re-enable if the admin disabled it
+			frappe.db.set_value("Print Format", name, {"html": html, "print_format_type": "Jinja", "custom_format": 1})
+			_small_margins(name)
+			continue
+		frappe.get_doc(
+			{
+				"doctype": "Print Format",
+				"name": name,
+				"doc_type": doctype,
+				"module": "Green E-Invoicing KSA",
+				"standard": "No",
+				"custom_format": 1,
+				"print_format_type": "Jinja",
+				"html": html,
+			}
+		).insert(ignore_permissions=True)
+		_small_margins(name)
+
+
+def ensure_default_print_format():
+	"""Make the Green ZATCA print formats the default once; the admin can still change it in Customize Form."""
+	if frappe.db.get_default("green_ksa_default_print_done"):
+		return
+	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+	for name, doctype in ((PRINT_FORMAT_NAME, "Sales Invoice"), (POS_PRINT_FORMAT_NAME, "POS Invoice")):
+		if not (frappe.db.exists("DocType", doctype) and frappe.db.exists("Print Format", name)):
+			continue
+		if not frappe.get_meta(doctype).default_print_format:
+			make_property_setter(doctype, None, "default_print_format", name, "Data", for_doctype=True)
+	frappe.db.set_default("green_ksa_default_print_done", "1")
+
+
+def _small_margins(name):
+	"""Use small page margins where this ERPNext version stores them on the Print Format."""
+	meta = frappe.get_meta("Print Format")
+	sizes = {"top": 4, "bottom": 4, "left": 3, "right": 3}
+	values = {f"margin_{side}": mm for side, mm in sizes.items() if meta.has_field(f"margin_{side}")}
+	if values:
+		frappe.db.set_value("Print Format", name, values)

@@ -1,0 +1,188 @@
+{#- Green ZATCA Invoice: body only. The header (logo, company names) and the footer come from the ERPNext Letter Head.
+    Green / maroon Odoo-style layout. Tables only, no flexbox/grid/variables, so the web view and the PDF look the same. -#}
+{%- set g = green_print_context(doc) -%}
+{%- set green = "#11805a" -%}
+{%- set accent = "#6b0f2d" -%}
+{%- set line = "#a9b3c6" -%}
+{#- Page margins: Frappe reads the .print-format margin-* values below (in mm) for the PDF. Change them to taste. -#}
+{%- set fu = frappe.utils.get_url() ~ "/assets/green_einvoicing_ksa/fonts/" -%}
+<style>
+	/* Fonts shipped with the app (SIL Open Font License) - nothing to install on the server */
+	@font-face { font-family: "Green Latin"; font-weight: normal; src: url("{{ fu }}Carlito-Regular.ttf") format("truetype"); }
+	@font-face { font-family: "Green Latin"; font-weight: bold; src: url("{{ fu }}Carlito-Bold.ttf") format("truetype"); }
+	@font-face { font-family: "Green SAR"; font-weight: normal; src: url("{{ fu }}GreenSAR-Regular.ttf") format("truetype"); }
+	@font-face { font-family: "Green SAR"; font-weight: bold; src: url("{{ fu }}GreenSAR-Bold.ttf") format("truetype"); }
+	@font-face { font-family: "Green Arabic"; font-weight: normal; src: url("{{ fu }}NotoNaskhArabic-400.ttf") format("truetype"); }
+	@font-face { font-family: "Green Arabic"; font-weight: bold; src: url("{{ fu }}NotoNaskhArabic-700.ttf") format("truetype"); }
+</style>
+<style>
+	.print-format { margin-top: 4mm; margin-bottom: 4mm; margin-left: 3mm; margin-right: 3mm; }
+	.gz, .gz * { box-sizing: border-box; }
+	.gz { font-family: 'Green Latin', 'Green SAR', 'Green Arabic', Calibri, Carlito, Arial, sans-serif; font-size: 9pt; color: #222; }
+	.gz table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+	.gz td, .gz th { vertical-align: middle; }
+	.gz .ar { direction: rtl; unicode-bidi: embed; font-family: 'Green Arabic', 'Green Latin', Arial, sans-serif; font-size: 1.12em; }
+	/* Arabic spans must carry the colour themselves (the PDF engine drops the inherited colour on rtl text) */
+	.gz th .ar, .gz .pill .ar, .gz tr.grand .ar { color: #fff !important; }
+	.gz .words .hd .ar { color: {{ green }} !important; }
+	.gz .vl .ar, .gz .lb .ar { color: inherit !important; }
+	.gz tr { page-break-inside: avoid; }
+
+	.gz .pill { text-align: center; margin: 0 0 5px; }
+	.gz .pill span { display: inline-block; background: {{ accent }}; color: #fff; font-weight: bold; font-size: 11pt; line-height: 1.2; padding: 1px 20px; border-radius: 6px; }
+
+	/* seller | QR | buyer */
+	.gz .bar th { background: {{ green }}; color: #fff; font-weight: bold; font-size: 10pt; line-height: 1.2; padding: 1px 6px; text-align: center; border-radius: 6px 6px 0 0; }
+	.gz .box { border: 1px solid {{ line }}; border-top: none; padding: 3px 8px; font-size: 9pt; line-height: 1.35; vertical-align: top; height: 140px; }
+	.gz .box .nm { font-family: 'Green Arabic', 'Green Latin', Arial, sans-serif; font-size: 11pt; font-weight: bold; }
+	.gz .box.rt { text-align: right; direction: rtl; }
+	.gz .qrcell { text-align: center; vertical-align: top; padding-top: 2px; }
+	.gz .qrcell img { width: 150px; height: 150px; max-width: none; }
+
+	/* info tiles */
+	.gz .grid { border-spacing: 4px; margin: 2px -4px 0; width: 100%; }
+	.gz .grid td { border: 1px solid {{ line }}; border-radius: 7px; padding: 1px 6px 2px; text-align: center; }
+	.gz .lb { font-size: 7.8pt; color: #555; line-height: 1.1; margin-bottom: 3px; }
+	.gz .vl { font-size: 9.5pt; font-weight: bold; color: {{ accent }}; line-height: 1.1; }
+
+	/* items */
+	.gz .items { margin-top: 4px; }
+	.gz .items th { background: {{ green }}; color: #fff; padding: 2px 1px; font-size: 7.4pt; font-weight: bold; text-align: center; line-height: 1.2; }
+	.gz .items th .ar { font-weight: bold; }
+	.gz .items th.first { border-top-left-radius: 7px; }
+	.gz .items th.last { border-top-right-radius: 7px; }
+	.gz .items td { padding: 1px 5px; font-size: 9.2pt; line-height: 1.2; vertical-align: middle; border-bottom: 1px solid {{ line }}; border-right: 1px solid {{ line }}; }
+	.gz .items td.first { border-left: 1px solid {{ line }}; }
+	.gz .items td.num { text-align: center; white-space: nowrap; }
+	.gz .items .desc { font-size: 7.5pt; color: #555; }
+
+	/* words + totals */
+	.gz .words { border: 1px solid {{ line }}; border-radius: 7px; padding: 6px 10px; height: 100%; }
+	.gz .words .hd { font-weight: bold; font-size: 9.5pt; color: {{ green }}; }
+	.gz .words .tx { font-size: 9.2pt; margin: 3px 0 4px; }
+	.gz .words .out { border-top: 1px dashed #888; margin-top: 12px; padding-top: 3px; font-size: 8.5pt; }
+	.gz .words .out b { color: {{ accent }}; display: block; font-size: 9.5pt; }
+	.gz .rows { border: 1px solid {{ line }}; border-radius: 7px; overflow: hidden; }
+	.gz .rows td { padding: 3px 8px; font-size: 8.8pt; font-weight: bold; border-bottom: 1px solid {{ line }}; }
+	.gz .rows td.amt { text-align: right; font-size: 10pt; width: 27%; white-space: nowrap; }
+	.gz .rows tr.grand td { background: {{ accent }}; color: #fff; border-bottom: none; font-size: 9.5pt; }
+
+	/* signatures */
+	.gz .sign { margin-top: 6px; border: 1px solid {{ line }}; border-radius: 7px; height: 56px; }
+	.gz .sign td { vertical-align: bottom; padding: 0 20px 7px; font-weight: bold; font-size: 8.5pt; text-align: center; }
+	.gz .sign .nm { font-weight: normal; min-height: 11px; padding-bottom: 3px; }
+	.gz .sign .ln { border-top: 1px solid #555; padding-top: 3px; }
+	.gz .terms { margin-top: 6px; font-size: 6.5pt; color: #555; }
+</style>
+
+<div class="gz">
+	<div class="pill"><span>{{ g.title_en|upper }} | <span class="ar" style="padding:0;background:none">{{ g.title_ar }}</span></span></div>
+
+	<table>
+		<colgroup><col style="width:37%"><col style="width:26%"><col style="width:37%"></colgroup>
+		<tr class="bar">
+			<th>Seller | <span class="ar">المورد</span></th>
+			<th style="background:none"></th>
+			<th>Buyer | <span class="ar">العميل</span></th>
+		</tr>
+		<tr>
+			<td class="box">
+				<div class="nm">{{ g.seller_name }}</div>
+				{% if g.seller_name_ar %}<div class="ar" style="text-align:right">{{ g.seller_name_ar }}</div>{% endif %}
+				<div>Address: {{ g.seller_addr.text }}</div>
+				{% if g.seller_addr.postal %}<div>Zip: {{ g.seller_addr.postal }}{% if g.seller_addr.building %}, Building: {{ g.seller_addr.building }}{% endif %}</div>{% endif %}
+				<div>VAT: {{ g.seller_vat or "" }}{% if g.seller_crn %} &nbsp; CR: {{ g.seller_crn }}{% endif %}</div>
+				<div>Phone: {{ g.seller_phone or "" }}</div>
+				<div>Email: {{ g.seller_email or "" }}</div>
+			</td>
+			<td class="qrcell">{% if g.qr_print_uri or g.qr_uri %}<img src="{{ g.qr_print_uri or g.qr_uri }}">{% elif g.qr_text %}<div style="font-size:5pt;word-break:break-all">{{ g.qr_text }}</div>{% endif %}</td>
+			<td class="box">
+				<div class="nm" dir="auto">{{ g.buyer_name }}</div>
+				<div>Address: {{ g.buyer_addr.text }}</div>
+				{% if g.buyer_addr.postal %}<div>Zip: {{ g.buyer_addr.postal }}{% if g.buyer_addr.building %}, Building: {{ g.buyer_addr.building }}{% endif %}</div>{% endif %}
+				<div>VAT: {{ g.buyer_vat or "" }}{% if g.buyer_other_id %} &nbsp; ID: {{ g.buyer_other_id }}{% endif %}</div>
+				<div>Phone: {{ g.contact_no }}</div>
+			</td>
+		</tr>
+	</table>
+
+	<table class="grid">
+		<tr>
+			<td><div class="lb">Invoice | <span class="ar">رقم الفاتورة</span></div><div class="vl">{{ doc.name }}</div></td>
+			<td><div class="lb">Invoice Date | <span class="ar">تاريخ الفاتورة</span></div><div class="vl">{{ g.date }} {{ g.time }}</div></td>
+			<td><div class="lb">Due Date | <span class="ar">تاريخ الاستحقاق</span></div><div class="vl">{{ g.due_date or g.date }}</div></td>
+			<td><div class="lb">Salesperson | <span class="ar">مندوب المبيعات</span></div><div class="vl">{{ g.salesman }}</div></td>
+		</tr>
+		<tr>
+			<td><div class="lb">Warehouse | <span class="ar">مستودع</span></div><div class="vl">{{ g.warehouse }}</div></td>
+			<td><div class="lb">Reference | <span class="ar">المرجع</span></div><div class="vl">{{ g.reference }}</div></td>
+			<td><div class="lb">Quantity | <span class="ar">عدد</span></div><div class="vl">{{ g.total_qty }}</div></td>
+			<td><div class="lb">Remarks | <span class="ar">ملاحظات</span></div><div class="vl" style="font-size:8pt">{{ g.remarks }}</div></td>
+		</tr>
+	</table>
+
+	<table class="items">
+		<colgroup>
+			<col style="width:5%"><col style="width:45%"><col style="width:7%"><col style="width:7%">
+			<col style="width:7%"><col style="width:9%"><col style="width:10%"><col style="width:10%">
+		</colgroup>
+		<thead>
+			<tr>
+				<th class="first">S/N<br><span class="ar">الرقم</span></th>
+				<th>Nature of goods or Service<br><span class="ar">تفاصيل السلع أو الخدمات</span></th>
+				<th>UOM<br><span class="ar">الوحدة</span></th>
+				<th>Quantity<br><span class="ar">الكمية</span></th>
+				<th>Unit Price<br><span class="ar">سعر الوحدة</span></th>
+				<th>Amount<br><span class="ar">المبلغ</span></th>
+				<th>VAT Amount<br><span class="ar">مبلغ الضريبة</span></th>
+				<th class="last">Total Amount<br><span class="ar">المبلغ الإجمالي</span></th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for r in g.rows %}
+			<tr>
+				<td class="num first">{{ r.idx }}</td>
+				<td>{{ r.name }}{% if r.desc %}<div class="desc">{{ r.desc }}</div>{% endif %}</td>
+				<td class="num">{{ r.uom }}</td>
+				<td class="num">{{ r.qty }}</td>
+				<td class="num">{{ r.rate }}</td>
+				<td class="num">{{ r.net }}</td>
+				<td class="num">{{ r.vat }}</td>
+				<td class="num">{{ r.total }}</td>
+			</tr>
+			{% endfor %}
+		</tbody>
+	</table>
+
+	<table style="margin-top:5px">
+		<colgroup><col style="width:55%"><col style="width:45%"></colgroup>
+		<tr>
+			<td style="vertical-align:top;padding-right:8px">
+				<div class="words">
+					<div class="hd">Amount in Words | <span class="ar">المبلغ بالكلمة</span>:</div>
+					<div class="tx">{{ g.in_words }}</div>
+					<div class="tx ar" style="text-align:right">{{ g.words_ar }}</div>
+					<div class="out">Outstanding Balance | <span class="ar">رصيد المستحق</span>:<b>{{ g.outstanding }} {{ g.currency }}</b></div>
+				</div>
+			</td>
+			<td style="vertical-align:top">
+				<table class="rows">
+					<tr><td>Total excluding VAT | <span class="ar">الإجمالي غير شامل الضريبة</span></td><td class="amt">{{ g.amount }}</td></tr>
+					<tr><td>Discount | <span class="ar">خصم</span></td><td class="amt">{{ g.discount }}</td></tr>
+					<tr><td>Total {{ g.vat_label_en }} | <span class="ar">{{ g.vat_label_ar }}</span></td><td class="amt">{{ g.vat_total }}</td></tr>
+					<tr class="grand"><td>Grand Total | <span class="ar">الإجمالي الصافي</span></td><td class="amt">{{ g.grand_total }}</td></tr>
+				</table>
+			</td>
+		</tr>
+	</table>
+
+	<table class="sign">
+		<tr>
+			<td><div class="nm">{{ g.issued_by }}</div><div class="ln">Issued By | <span class="ar">صادر عن</span></div></td>
+			<td><div class="nm">&nbsp;</div><div class="ln">Received By | <span class="ar">استلام</span></div></td>
+			<td><div class="nm">&nbsp;</div><div class="ln">Checked By | <span class="ar">تدقيق</span></div></td>
+		</tr>
+	</table>
+
+	{% if doc.terms %}<div class="terms">{{ doc.terms }}</div>{% endif %}
+</div>

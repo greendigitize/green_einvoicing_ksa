@@ -1,0 +1,29 @@
+/* Green E-Invoicing KSA - small look-and-feel touches. Delete this file to go back to the plain ERPNext look. */
+
+/* Saudi Riyal sign (U+20C1): tiny bundled font used only for that one character, so it shows on every device */
+@font-face { font-family: "Green SAR"; font-weight: 400 500; unicode-range: U+20C1; src: url("/assets/green_einvoicing_ksa/fonts/GreenSAR-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Green SAR"; font-weight: 600 900; unicode-range: U+20C1; src: url("/assets/green_einvoicing_ksa/fonts/GreenSAR-Bold.woff2") format("woff2"); }
+:root { --font-stack: "Green SAR", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+
+/* "Green Compliance" (Company, Customer, Supplier) and "ZATCA" (invoices) tabs: green text, orange active underline */
+.form-tabs .nav-link[data-fieldname="green_compliance_tab"],
+.form-tabs .nav-link[data-fieldname="green_zatca_tab"],
+.form-tabs .nav-link[id$="-green_compliance_tab-tab"],
+.form-tabs .nav-link[id$="-green_zatca_tab-tab"] {
+	color: #2f9e44 !important;
+}
+.form-tabs .nav-link.active[data-fieldname="green_compliance_tab"],
+.form-tabs .nav-link.active[data-fieldname="green_zatca_tab"],
+.form-tabs .nav-link.active[id$="-green_compliance_tab-tab"],
+.form-tabs .nav-link.active[id$="-green_zatca_tab-tab"] {
+	color: #2f9e44 !important;
+	border-bottom: 2px solid #e8590c !important;
+}
+
+/* Workspace pages: links and shortcuts turn green on hover (the left sidebar keeps the native look) */
+.layout-main-section .link-item:hover,
+.layout-main-section .link-item:hover .link-text,
+.layout-main-section .shortcut-widget-box:hover .widget-title,
+.layout-main-section .shortcut-widget-box:hover .shortcut-label {
+	color: #2f9e44 !important;
+}
