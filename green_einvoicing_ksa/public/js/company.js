@@ -62,21 +62,14 @@ function green_missing(frm, extra_fields) {
 	return missing;
 }
 
-// Top of the Green Compliance tab: Arabic marquee, then a one-line status under it.
+// Top of the Green Compliance tab: one-line status. (The Arabic marquee lives on the Home page, see green_home.js.)
 // Everything lives inside the tab, so the other (native) tabs of the Company form stay untouched.
-const GREEN_ZIKR = [
-	"ألا بذكر الله تطمئن القلوب",
-	"سبحان الله وبحمده سبحان الله العظيم",
-	"يا أيها الذين آمنوا صلوا عليه وسلموا تسليما",
-	"اللهم صل على محمد وعلى آل محمد",
-];
-
 function green_tab_wrapper(frm) {
 	const tab = (frm.layout.tabs || []).find((t) => t.df && t.df.fieldname === "green_compliance_tab");
 	return tab && tab.wrapper ? tab.wrapper : null;
 }
 
-// Status line + marquee (debounced while typing; one element is replaced on every update, never stacked).
+// Status line (debounced while typing; one element is replaced on every update, never stacked).
 function green_banner(frm) {
 	clearTimeout(frm.__green_banner_timer);
 	frm.__green_banner_timer = setTimeout(() => green_render_banner(frm), 400);
@@ -89,11 +82,6 @@ function green_render_banner(frm) {
 	tab.find(".green-top").remove();
 
 	const top = $('<div class="green-top"></div>');
-	const marquee = $('<div class="green-marquee"><div class="green-marquee-track"></div></div>');
-	marquee.find(".green-marquee-track").html(
-		GREEN_ZIKR.map((t) => `<span>${t}</span>`).join('<i class="green-star">&#10035;</i>')
-	);
-	top.append(marquee);
 	const line = green_status_line(frm);
 	if (line) {
 		$('<div class="green-status"></div>')
