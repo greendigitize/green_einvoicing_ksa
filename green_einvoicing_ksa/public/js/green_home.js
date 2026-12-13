@@ -18,16 +18,29 @@
 		return route[0] === "Workspaces" && route[1] === "Home";
 	}
 
+	// the main panel of the Home workspace (right of the sidebar), above "Your Shortcuts"
+	function main_panel() {
+		return $("#page-Workspaces .layout-main-section, .page-container[data-page-route='Workspaces'] .layout-main-section")
+			.filter(":visible")
+			.first();
+	}
+
 	function render(attempt) {
-		$(".ghm").remove();
-		if (!is_home()) return;
-		const body = $("#page-Workspaces .page-body, .page-container[data-page-route='Workspaces'] .page-body").filter(":visible").first();
-		if (!body.length) {
+		if (!is_home()) {
+			$(".ghm").remove();
+			return;
+		}
+		if ($(".ghm").length) return;
+		const panel = main_panel();
+		if (!panel.length) {
 			if ((attempt || 0) < 6) setTimeout(() => render((attempt || 0) + 1), 300);
 			return;
 		}
 		const track = ZIKR.map((t) => `<span>${t}</span>`).join('<i class="ghm-star">&#10035;</i>');
-		$(`<div class="container ghm"><div class="ghm-box"><div class="ghm-track">${track}</div></div></div>`).insertBefore(body);
+		const el = $(`<div class="ghm"><div class="ghm-box"><div class="ghm-track">${track}</div></div></div>`);
+		const editor = panel.children(".editor-js-container").first();
+		if (editor.length) el.insertBefore(editor);
+		else panel.prepend(el);
 	}
 
 	let timer;
@@ -39,4 +52,8 @@
 	$(document).on("page-change", schedule);
 	if (frappe.router && frappe.router.on) frappe.router.on("change", schedule);
 	$(schedule);
+	// the workspace can redraw its content: put the marquee back if it was removed while Home is open
+	setInterval(() => {
+		if (is_home() && !$(".ghm").length) render(6);
+	}, 1500);
 })();

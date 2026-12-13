@@ -26,8 +26,8 @@ doctype_list_js = {
 }
 
 # Small look-and-feel touches (orange Green Compliance / ZATCA tabs, orange hover on workspace links)
-app_include_css = "/assets/green_einvoicing_ksa/css/green.css?v=20261213"
-app_include_js = "/assets/green_einvoicing_ksa/js/green_home.js?v=20261213"
+app_include_css = "/assets/green_einvoicing_ksa/css/green.css?v=20261214"
+app_include_js = "/assets/green_einvoicing_ksa/js/green_home.js?v=20261214"
 
 scheduler_events = {
 	"cron": {
