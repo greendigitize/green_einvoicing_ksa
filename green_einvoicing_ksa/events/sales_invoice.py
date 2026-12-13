@@ -105,7 +105,13 @@ def before_submit(doc, method=None):
 
 
 def on_submit(doc, method=None):
-	if _skip(doc) or doc.get("green_zatca_status") != "Not Submitted":
+	if _skip(doc):
+		return
+	if doc.get("green_zatca_status"):
+		from green_einvoicing_ksa.utils.snapshot import take
+
+		take(doc)  # seller / buyer details as issued, for re-printing later
+	if doc.get("green_zatca_status") != "Not Submitted":
 		return
 	from green_einvoicing_ksa.zatca.submission import attach_xml
 
@@ -126,4 +132,44 @@ def before_cancel(doc, method=None):
 		frappe.throw(
 			_("This invoice was already sent to ZATCA and cannot be cancelled. Issue a Credit Note (Sales Return) instead."),
 			title=_("ZATCA"),
+		)
+
+
+# Fields that end up in the ZATCA invoice. After the invoice is issued they cannot change.
+LOCKED_FIELDS = (
+	"customer", "customer_name", "company", "posting_date", "posting_time", "currency", "conversion_rate",
+	"is_return", "return_against", "is_debit_note", "discount_amount", "additional_discount_percentage",
+	"apply_discount_on", "tax_id", "taxes_and_charges", "net_total", "total", "grand_total", "rounded_total",
+	"total_taxes_and_charges", "customer_address", "company_address",
+)
+LOCKED_ITEM_FIELDS = ("item_code", "item_name", "uom", "qty", "rate", "amount", "net_amount", "discount_amount", "item_tax_template")
+LOCKED_TAX_FIELDS = ("charge_type", "account_head", "rate", "tax_amount")
+
+
+def _norm(value):
+	return round(flt(value), 4) if isinstance(value, (int, float)) else (value or "")
+
+
+def _rows(doc, table, fields):
+	return [tuple(_norm(row.get(f)) for f in fields) for row in (doc.get(table) or [])]
+
+
+def guard_after_submit(doc, method=None):
+	"""An issued invoice keeps its customer, dates, items, prices, quantities and taxes.
+	Salesperson and warehouse / store are changed from the "Change Salesperson / Store" button."""
+	if _skip(doc) or not doc.get("green_zatca_status"):
+		return
+	old = doc.get_doc_before_save()
+	if not old:
+		return
+	changed = [f for f in LOCKED_FIELDS if _norm(old.get(f)) != _norm(doc.get(f))]
+	if _rows(old, "items", LOCKED_ITEM_FIELDS) != _rows(doc, "items", LOCKED_ITEM_FIELDS):
+		changed.append("items")
+	if _rows(old, "taxes", LOCKED_TAX_FIELDS) != _rows(doc, "taxes", LOCKED_TAX_FIELDS):
+		changed.append("taxes")
+	if changed:
+		frappe.throw(
+			_("This invoice was already issued, so its customer, dates, items, prices, quantities and taxes cannot be changed ({0}). "
+			  "To correct them, issue a Credit Note (Sales Return) and a new invoice.").format(", ".join(changed)),
+			title=_("Issued Invoice"),
 		)

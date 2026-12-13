@@ -85,7 +85,7 @@ def _clock(value):
 		return cstr(value)[:8]
 
 
-def green_print_context(doc):
+def green_print_context(doc, use_snapshot=True):
 	company = (
 		frappe.db.get_value(
 			"Company",
@@ -166,7 +166,7 @@ def green_print_context(doc):
 	remarks = cstr(doc.get("remarks")).strip()
 	qr_text = doc.get("green_zatca_qr")
 
-	return frappe._dict(
+	ctx = frappe._dict(
 		title_en=title_en,
 		title_ar=title_ar,
 		currency=doc.get("currency"),
@@ -224,3 +224,9 @@ def green_print_context(doc):
 		qr_uri=qr_data_uri(qr_text),
 		qr_print_uri=qr_print_uri(qr_text),
 	)
+
+	if use_snapshot:
+		from green_einvoicing_ksa.utils.snapshot import apply_snapshot
+
+		apply_snapshot(doc, ctx)
+	return ctx

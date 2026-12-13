@@ -84,3 +84,73 @@ def reset_onboarding(company):
 
 	reset(company)
 	return {"message": _("Onboarding reset. {0} is back on Phase 1.").format(company)}
+
+
+@frappe.whitelist()
+def party_changes(doctype, name):
+	"""Details (VAT, CR, address ...) that changed since this invoice was issued."""
+	from green_einvoicing_ksa.utils.snapshot import changes_since_issue
+
+	if doctype not in INVOICE_DOCTYPES:
+		frappe.throw(_("Not allowed"), frappe.PermissionError)
+	frappe.has_permission(doctype, "read", doc=name, throw=True)
+	return changes_since_issue(frappe.get_doc(doctype, name))
+
+
+@frappe.whitelist()
+def set_print_details(doctype, name, mode):
+	"""Remember whether this invoice prints the details as issued or the current ones."""
+	if doctype not in INVOICE_DOCTYPES or mode not in ("As Issued", "Current"):
+		frappe.throw(_("Not allowed"), frappe.PermissionError)
+	frappe.has_permission(doctype, "read", doc=name, throw=True)
+	frappe.db.set_value(doctype, name, "green_print_details", mode, update_modified=False)
+
+
+@frappe.whitelist()
+def update_issued_invoice(doctype, name, sales_person=None, warehouse=None):
+	"""Change only the salesperson and/or the warehouse (store) of an issued invoice.
+	Nothing that ZATCA sees is touched, so no return or cancellation is needed."""
+	if doctype not in INVOICE_DOCTYPES:
+		frappe.throw(_("Not allowed"), frappe.PermissionError)
+	frappe.has_permission(doctype, "write", doc=name, throw=True)
+	doc = frappe.get_doc(doctype, name)
+	if doc.docstatus != 1:
+		frappe.throw(_("Only a submitted invoice can be changed this way."))
+
+	notes = []
+	if sales_person:
+		if not frappe.db.exists("Sales Person", sales_person):
+			frappe.throw(_("Sales Person {0} not found.").format(sales_person))
+		rows = doc.get("sales_team") or []
+		if rows:
+			frappe.db.set_value("Sales Team", rows[0].name, "sales_person", sales_person, update_modified=False)
+		else:
+			frappe.get_doc(
+				{
+					"doctype": "Sales Team",
+					"parent": doc.name,
+					"parenttype": doctype,
+					"parentfield": "sales_team",
+					"sales_person": sales_person,
+					"allocated_percentage": 100,
+				}
+			).insert(ignore_permissions=True)
+		notes.append(_("Salesperson: {0}").format(sales_person))
+
+	if warehouse:
+		if doc.get("update_stock"):
+			frappe.throw(
+				_("This invoice updated the stock, so its warehouse cannot be changed. Use a Credit Note and a new invoice."),
+				title=_("Issued Invoice"),
+			)
+		if not frappe.db.exists("Warehouse", warehouse):
+			frappe.throw(_("Warehouse {0} not found.").format(warehouse))
+		for row in doc.get("items") or []:
+			frappe.db.set_value(row.doctype, row.name, "warehouse", warehouse, update_modified=False)
+		if frappe.get_meta(doctype).has_field("set_warehouse"):
+			frappe.db.set_value(doctype, name, "set_warehouse", warehouse, update_modified=False)
+		notes.append(_("Warehouse: {0}").format(warehouse))
+
+	if notes:
+		doc.add_comment("Edit", "; ".join(notes))
+	return notes

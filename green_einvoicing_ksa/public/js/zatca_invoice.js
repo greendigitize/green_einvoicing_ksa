@@ -43,6 +43,7 @@ function green_show_qr(frm) {
 		refresh(frm) {
 			green_show_qr(frm);
 			const status = frm.doc.green_zatca_status;
+			if (frm.doc.docstatus === 1 && status) green_change_button(frm);
 			// An invoice ZATCA already accepted can never be sent again, so the button is only for the others.
 			if (frm.doc.docstatus !== 1 || !["Not Submitted", "Error"].includes(status)) return;
 
@@ -66,3 +67,46 @@ function green_show_qr(frm) {
 		},
 	});
 });
+
+// Salesperson and warehouse / store may change after the invoice is issued: ZATCA does not see them.
+function green_change_button(frm) {
+	frm.add_custom_button(
+		__("Change Salesperson / Store"),
+		() => {
+			const d = new frappe.ui.Dialog({
+				title: __("Change Salesperson / Store"),
+				fields: [
+					{ fieldname: "sales_person", label: __("Sales Person"), fieldtype: "Link", options: "Sales Person" },
+					{
+						fieldname: "warehouse",
+						label: __("Warehouse / Store"),
+						fieldtype: "Link",
+						options: "Warehouse",
+						get_query: () => ({ filters: { company: frm.doc.company, is_group: 0 } }),
+					},
+					{
+						fieldtype: "HTML",
+						options: `<div class="text-muted small">${__(
+							"Customer, dates, items, prices, quantities and taxes stay as issued. Leave a field empty to keep it."
+						)}</div>`,
+					},
+				],
+				primary_action_label: __("Update"),
+				primary_action(values) {
+					if (!values.sales_person && !values.warehouse) return d.hide();
+					frappe.call({
+						method: "green_einvoicing_ksa.api.update_issued_invoice",
+						args: { doctype: frm.doctype, name: frm.doc.name, sales_person: values.sales_person, warehouse: values.warehouse },
+						freeze: true,
+						callback() {
+							d.hide();
+							frm.reload_doc();
+						},
+					});
+				},
+			});
+			d.show();
+		},
+		__("ZATCA")
+	);
+}

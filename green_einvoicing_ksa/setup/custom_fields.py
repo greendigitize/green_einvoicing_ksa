@@ -230,6 +230,28 @@ def _sales_invoice_fields():
 			"allow_on_submit": 1,
 			"no_copy": 1,
 		},
+		{
+			"fieldname": "green_party_snapshot",
+			"label": "Party Details As Issued",
+			"fieldtype": "Long Text",
+			"read_only": 1,
+			"hidden": 1,
+			"no_copy": 1,
+			"print_hide": 1,
+			"report_hide": 1,
+		},
+		{
+			"fieldname": "green_print_details",
+			"label": "Print Party Details",
+			"fieldtype": "Select",
+			"options": "As Issued\nCurrent",
+			"default": "As Issued",
+			"hidden": 1,
+			"no_copy": 1,
+			"print_hide": 1,
+			"report_hide": 1,
+			"allow_on_submit": 1,
+		},
 	]
 
 
