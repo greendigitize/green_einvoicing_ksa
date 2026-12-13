@@ -1,6 +1,10 @@
 {#- Green ZATCA Receipt: 80 mm thermal receipt. Body only (no letter head). Tables only, so the web view and the PDF look the same. -#}
 {%- set g = green_print_context(doc) -%}
-{%- set cur = "⃁" if g.currency == "SAR" else g.currency -%}
+{#- Riyal sign drawn as a small image, so it prints the same in the PDF and the web view with no font needed -#}
+{%- set is_sar = (g.currency == "SAR") -%}
+{%- set sk = '<img class="sarimg" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMzU5IiBoZWlnaHQ9IjE0OTMiIHZpZXdCb3g9IjkyIC0xNDc0IDEzNTkgMTQ5MyI+PGcgdHJhbnNmb3JtPSJzY2FsZSgxLC0xKSI+PHBhdGggZmlsbD0iIzIyMjIyMiIgZD0iTTkyIDE0MVE5MSAyMTAgMTA3LjAgMjc2LjVRMTIzIDM0MyAxNTIgNDAxTDUxMSA0NzhWMTI5M1E1NTcgMTM1NiA2MjEuNSAxNDAzLjVRNjg2IDE0NTEgNzUxIDE0NzRWNDk5UTc1MSA0ODEgNzQ1LjAgNDYzLjBRNzM5IDQ0NSA3MjkgNDMwTDY1MCAzMTFRNjMwIDI4MSA1OTkuNSAyNjEuNVE1NjkgMjQyIDUzNCAyMzRaTTg2MCAtMTlRODY0IDQ3IDg3OS4wIDExNS4wUTg5NCAxODMgOTI0IDI0NEwxNDUwIDM1NVExNDQ4IDI4NyAxNDMwLjUgMjE4LjBRMTQxMyAxNDkgMTM4NSA5NVpNMTY2IDU2M1ExNjQgNjM0IDE4MS41IDcwMC4wUTE5OSA3NjYgMjI3IDgyM0wxNDUxIDEwODNRMTQ0OCAxMDE1IDE0MzAuMCA5NDcuMFExNDEyIDg3OSAxMzg1IDgyMFpNODY1IDMzOVYxMjE2UTkxMiAxMjc4IDk3NC41IDEzMjQuNVExMDM3IDEzNzEgMTEwNyAxMzk5VjYzN0wxNDUwIDcxMFExNDQ4IDY0NCAxNDMxLjAgNTc1LjBRMTQxNCA1MDYgMTM4NyA0NDlaIi8+PC9nPjwvc3ZnPg==" alt="SAR">' if is_sar else (g.currency or "") -%}
+{%- set sw = '<img class="sarimg" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMzU5IiBoZWlnaHQ9IjE0OTMiIHZpZXdCb3g9IjkyIC0xNDc0IDEzNTkgMTQ5MyI+PGcgdHJhbnNmb3JtPSJzY2FsZSgxLC0xKSI+PHBhdGggZmlsbD0iI2ZmZmZmZiIgZD0iTTkyIDE0MVE5MSAyMTAgMTA3LjAgMjc2LjVRMTIzIDM0MyAxNTIgNDAxTDUxMSA0NzhWMTI5M1E1NTcgMTM1NiA2MjEuNSAxNDAzLjVRNjg2IDE0NTEgNzUxIDE0NzRWNDk5UTc1MSA0ODEgNzQ1LjAgNDYzLjBRNzM5IDQ0NSA3MjkgNDMwTDY1MCAzMTFRNjMwIDI4MSA1OTkuNSAyNjEuNVE1NjkgMjQyIDUzNCAyMzRaTTg2MCAtMTlRODY0IDQ3IDg3OS4wIDExNS4wUTg5NCAxODMgOTI0IDI0NEwxNDUwIDM1NVExNDQ4IDI4NyAxNDMwLjUgMjE4LjBRMTQxMyAxNDkgMTM4NSA5NVpNMTY2IDU2M1ExNjQgNjM0IDE4MS41IDcwMC4wUTE5OSA3NjYgMjI3IDgyM0wxNDUxIDEwODNRMTQ0OCAxMDE1IDE0MzAuMCA5NDcuMFExNDEyIDg3OSAxMzg1IDgyMFpNODY1IDMzOVYxMjE2UTkxMiAxMjc4IDk3NC41IDEzMjQuNVExMDM3IDEzNzEgMTEwNyAxMzk5VjYzN0wxNDUwIDcxMFExNDQ4IDY0NCAxNDMxLjAgNTc1LjBRMTQxNCA1MDYgMTM4NyA0NDlaIi8+PC9nPjwvc3ZnPg==" alt="SAR">' if is_sar else (g.currency or "") -%}
+{%- set sa = '<img class="sarimg" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMzU5IiBoZWlnaHQ9IjE0OTMiIHZpZXdCb3g9IjkyIC0xNDc0IDEzNTkgMTQ5MyI+PGcgdHJhbnNmb3JtPSJzY2FsZSgxLC0xKSI+PHBhdGggZmlsbD0iIzZiMGYyZCIgZD0iTTkyIDE0MVE5MSAyMTAgMTA3LjAgMjc2LjVRMTIzIDM0MyAxNTIgNDAxTDUxMSA0NzhWMTI5M1E1NTcgMTM1NiA2MjEuNSAxNDAzLjVRNjg2IDE0NTEgNzUxIDE0NzRWNDk5UTc1MSA0ODEgNzQ1LjAgNDYzLjBRNzM5IDQ0NSA3MjkgNDMwTDY1MCAzMTFRNjMwIDI4MSA1OTkuNSAyNjEuNVE1NjkgMjQyIDUzNCAyMzRaTTg2MCAtMTlRODY0IDQ3IDg3OS4wIDExNS4wUTg5NCAxODMgOTI0IDI0NEwxNDUwIDM1NVExNDQ4IDI4NyAxNDMwLjUgMjE4LjBRMTQxMyAxNDkgMTM4NSA5NVpNMTY2IDU2M1ExNjQgNjM0IDE4MS41IDcwMC4wUTE5OSA3NjYgMjI3IDgyM0wxNDUxIDEwODNRMTQ0OCAxMDE1IDE0MzAuMCA5NDcuMFExNDEyIDg3OSAxMzg1IDgyMFpNODY1IDMzOVYxMjE2UTkxMiAxMjc4IDk3NC41IDEzMjQuNVExMDM3IDEzNzEgMTEwNyAxMzk5VjYzN0wxNDUwIDcxMFExNDQ4IDY0NCAxNDMxLjAgNTc1LjBRMTQxNCA1MDYgMTM4NyA0NDlaIi8+PC9nPjwvc3ZnPg==" alt="SAR">' if is_sar else (g.currency or "") -%}
 {%- set fu = (frappe.utils.get_url() if (frappe.utils and frappe.utils.get_url) else "") ~ "/assets/green_einvoicing_ksa/fonts/" -%}
 {#- Paper: Frappe reads the .print-format values below (mm) for the PDF. Top margin is 1 cm, change to taste. -#}
 <style>
@@ -13,10 +17,12 @@
 
 	.print-format { page-width: 80mm; page-height: 297mm; margin-top: 10mm; margin-bottom: 3mm; margin-left: 2mm; margin-right: 2mm; }
 	.gr, .gr * { box-sizing: border-box; }
+	@media screen { .gr { max-width: 76mm; margin: 0 auto; } }
 	.gr { width: 100%; font-family: 'Green Latin', 'Green SAR', 'Green Arabic', Calibri, Carlito, Arial, sans-serif; font-size: 10pt; color: #000; line-height: 1.25; }
 	.gr table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 	.gr td, .gr th { padding: 1px 0; vertical-align: top; }
 	.gr .ar { direction: rtl; unicode-bidi: embed; font-family: 'Green Arabic', 'Green Latin', Arial, sans-serif; font-size: 1.1em; }
+	.gr .sarimg { height: 0.729em; width: auto; vertical-align: -0.009em; }
 	.gr .c { text-align: center; }
 	.gr .r { text-align: right; }
 	.gr .b { font-weight: bold; }
@@ -58,7 +64,7 @@
 			<tr>
 				<th style="text-align:left">Item<br><span class="ar">الصنف</span></th>
 				<th class="c">Qty<br><span class="ar">الكمية</span></th>
-				<th class="c">Price ({{ cur }})<br><span class="ar">السعر</span></th>
+				<th class="c">Price<br><span class="ar">السعر</span></th>
 				<th class="r">Total<br><span class="ar">الإجمالي</span></th>
 			</tr>
 		</thead>
@@ -76,12 +82,12 @@
 
 	<table class="tot" style="margin-top:4px">
 		<colgroup><col style="width:62%"><col style="width:38%"></colgroup>
-		<tr><td>Total excl. VAT | <span class="ar">الإجمالي غير شامل الضريبة</span></td><td class="r b">{{ cur }} {{ g.amount }}</td></tr>
-		{% if g.discount and g.discount not in ("0", "0.00") %}<tr><td>Discount | <span class="ar">خصم</span></td><td class="r b">{{ cur }} {{ g.discount }}</td></tr>{% endif %}
-		<tr><td>{{ g.vat_label_en }} | <span class="ar">{{ g.vat_label_ar }}</span></td><td class="r b">{{ cur }} {{ g.vat_total }}</td></tr>
-		<tr class="grand"><td>Total | <span class="ar">الإجمالي</span></td><td class="r">{{ cur }} {{ g.grand_total }}</td></tr>
+		<tr><td>Total excl. VAT | <span class="ar">الإجمالي غير شامل الضريبة</span></td><td class="r b">{{ sk|safe }} {{ g.amount }}</td></tr>
+		{% if g.discount and g.discount not in ("0", "0.00") %}<tr><td>Discount | <span class="ar">خصم</span></td><td class="r b">{{ sk|safe }} {{ g.discount }}</td></tr>{% endif %}
+		<tr><td>{{ g.vat_label_en }} | <span class="ar">{{ g.vat_label_ar }}</span></td><td class="r b">{{ sk|safe }} {{ g.vat_total }}</td></tr>
+		<tr class="grand"><td>Total | <span class="ar">الإجمالي</span></td><td class="r">{{ sk|safe }} {{ g.grand_total }}</td></tr>
 		{% if g.payment_type %}<tr><td>Paid by | <span class="ar">طريقة الدفع</span></td><td class="r b">{{ g.payment_type }}</td></tr>{% endif %}
-		{% if g.outstanding and g.outstanding not in ("0", "0.00") %}<tr><td>Balance | <span class="ar">المتبقي</span></td><td class="r b">{{ cur }} {{ g.outstanding }}</td></tr>{% endif %}
+		{% if g.outstanding and g.outstanding not in ("0", "0.00") %}<tr><td>Balance | <span class="ar">المتبقي</span></td><td class="r b">{{ sk|safe }} {{ g.outstanding }}</td></tr>{% endif %}
 	</table>
 
 	<div class="qr">{% if g.qr_print_uri or g.qr_uri %}<img src="{{ g.qr_print_uri or g.qr_uri }}">{% elif g.qr_text %}<div style="font-size:6pt;word-break:break-all">{{ g.qr_text }}</div>{% endif %}</div>

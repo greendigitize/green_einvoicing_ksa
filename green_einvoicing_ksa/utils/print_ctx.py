@@ -6,7 +6,7 @@ images are needed to print, which keeps preview and PDF fast.
 import json
 
 import frappe
-from frappe.utils import cstr, flt, formatdate, get_fullname, strip_html
+from frappe.utils import cstr, flt, formatdate, get_fullname, get_time, strip_html
 
 from green_einvoicing_ksa.utils.party_sync import ADDRESS_MAP, find_address
 from green_einvoicing_ksa.utils.arabic_words import amount_in_words
@@ -75,6 +75,14 @@ def _item_vat(doc):
 			entry[0] = max(entry[0], flt(value[0]))
 			entry[1] += flt(value[1])
 	return result
+
+
+def _clock(value):
+	"""HH:MM:SS, also for values like 7:48:4.123456."""
+	try:
+		return get_time(value).strftime("%H:%M:%S")
+	except Exception:
+		return cstr(value)[:8]
 
 
 def green_print_context(doc):
@@ -182,7 +190,7 @@ def green_print_context(doc):
 		buyer_address=_address_line(buyer_addr),
 		# invoice info
 		date=formatdate(doc.posting_date),
-		time=cstr(doc.get("posting_time"))[:8],
+		time=_clock(doc.get("posting_time")),
 		due_date=formatdate(doc.due_date) if doc.get("due_date") else "",
 		warehouse=doc.get("set_warehouse") or ((doc.get("items") or [frappe._dict()])[0].get("warehouse") or ""),
 		issued_by=get_fullname(doc.owner) if doc.get("owner") else "",

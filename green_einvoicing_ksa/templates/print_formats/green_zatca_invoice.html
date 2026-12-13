@@ -1,7 +1,11 @@
 {#- Green ZATCA Invoice: body only. The header (logo, company names) and the footer come from the ERPNext Letter Head.
     Green / maroon Odoo-style layout. Tables only, no flexbox/grid/variables, so the web view and the PDF look the same. -#}
 {%- set g = green_print_context(doc) -%}
-{%- set cur = "⃁" if g.currency == "SAR" else g.currency -%}
+{#- Riyal sign drawn as a small image, so it prints the same in the PDF and the web view with no font needed -#}
+{%- set is_sar = (g.currency == "SAR") -%}
+{%- set sk = '<img class="sarimg" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMzU5IiBoZWlnaHQ9IjE0OTMiIHZpZXdCb3g9IjkyIC0xNDc0IDEzNTkgMTQ5MyI+PGcgdHJhbnNmb3JtPSJzY2FsZSgxLC0xKSI+PHBhdGggZmlsbD0iIzIyMjIyMiIgZD0iTTkyIDE0MVE5MSAyMTAgMTA3LjAgMjc2LjVRMTIzIDM0MyAxNTIgNDAxTDUxMSA0NzhWMTI5M1E1NTcgMTM1NiA2MjEuNSAxNDAzLjVRNjg2IDE0NTEgNzUxIDE0NzRWNDk5UTc1MSA0ODEgNzQ1LjAgNDYzLjBRNzM5IDQ0NSA3MjkgNDMwTDY1MCAzMTFRNjMwIDI4MSA1OTkuNSAyNjEuNVE1NjkgMjQyIDUzNCAyMzRaTTg2MCAtMTlRODY0IDQ3IDg3OS4wIDExNS4wUTg5NCAxODMgOTI0IDI0NEwxNDUwIDM1NVExNDQ4IDI4NyAxNDMwLjUgMjE4LjBRMTQxMyAxNDkgMTM4NSA5NVpNMTY2IDU2M1ExNjQgNjM0IDE4MS41IDcwMC4wUTE5OSA3NjYgMjI3IDgyM0wxNDUxIDEwODNRMTQ0OCAxMDE1IDE0MzAuMCA5NDcuMFExNDEyIDg3OSAxMzg1IDgyMFpNODY1IDMzOVYxMjE2UTkxMiAxMjc4IDk3NC41IDEzMjQuNVExMDM3IDEzNzEgMTEwNyAxMzk5VjYzN0wxNDUwIDcxMFExNDQ4IDY0NCAxNDMxLjAgNTc1LjBRMTQxNCA1MDYgMTM4NyA0NDlaIi8+PC9nPjwvc3ZnPg==" alt="SAR">' if is_sar else (g.currency or "") -%}
+{%- set sw = '<img class="sarimg" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMzU5IiBoZWlnaHQ9IjE0OTMiIHZpZXdCb3g9IjkyIC0xNDc0IDEzNTkgMTQ5MyI+PGcgdHJhbnNmb3JtPSJzY2FsZSgxLC0xKSI+PHBhdGggZmlsbD0iI2ZmZmZmZiIgZD0iTTkyIDE0MVE5MSAyMTAgMTA3LjAgMjc2LjVRMTIzIDM0MyAxNTIgNDAxTDUxMSA0NzhWMTI5M1E1NTcgMTM1NiA2MjEuNSAxNDAzLjVRNjg2IDE0NTEgNzUxIDE0NzRWNDk5UTc1MSA0ODEgNzQ1LjAgNDYzLjBRNzM5IDQ0NSA3MjkgNDMwTDY1MCAzMTFRNjMwIDI4MSA1OTkuNSAyNjEuNVE1NjkgMjQyIDUzNCAyMzRaTTg2MCAtMTlRODY0IDQ3IDg3OS4wIDExNS4wUTg5NCAxODMgOTI0IDI0NEwxNDUwIDM1NVExNDQ4IDI4NyAxNDMwLjUgMjE4LjBRMTQxMyAxNDkgMTM4NSA5NVpNMTY2IDU2M1ExNjQgNjM0IDE4MS41IDcwMC4wUTE5OSA3NjYgMjI3IDgyM0wxNDUxIDEwODNRMTQ0OCAxMDE1IDE0MzAuMCA5NDcuMFExNDEyIDg3OSAxMzg1IDgyMFpNODY1IDMzOVYxMjE2UTkxMiAxMjc4IDk3NC41IDEzMjQuNVExMDM3IDEzNzEgMTEwNyAxMzk5VjYzN0wxNDUwIDcxMFExNDQ4IDY0NCAxNDMxLjAgNTc1LjBRMTQxNCA1MDYgMTM4NyA0NDlaIi8+PC9nPjwvc3ZnPg==" alt="SAR">' if is_sar else (g.currency or "") -%}
+{%- set sa = '<img class="sarimg" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMzU5IiBoZWlnaHQ9IjE0OTMiIHZpZXdCb3g9IjkyIC0xNDc0IDEzNTkgMTQ5MyI+PGcgdHJhbnNmb3JtPSJzY2FsZSgxLC0xKSI+PHBhdGggZmlsbD0iIzZiMGYyZCIgZD0iTTkyIDE0MVE5MSAyMTAgMTA3LjAgMjc2LjVRMTIzIDM0MyAxNTIgNDAxTDUxMSA0NzhWMTI5M1E1NTcgMTM1NiA2MjEuNSAxNDAzLjVRNjg2IDE0NTEgNzUxIDE0NzRWNDk5UTc1MSA0ODEgNzQ1LjAgNDYzLjBRNzM5IDQ0NSA3MjkgNDMwTDY1MCAzMTFRNjMwIDI4MSA1OTkuNSAyNjEuNVE1NjkgMjQyIDUzNCAyMzRaTTg2MCAtMTlRODY0IDQ3IDg3OS4wIDExNS4wUTg5NCAxODMgOTI0IDI0NEwxNDUwIDM1NVExNDQ4IDI4NyAxNDMwLjUgMjE4LjBRMTQxMyAxNDkgMTM4NSA5NVpNMTY2IDU2M1ExNjQgNjM0IDE4MS41IDcwMC4wUTE5OSA3NjYgMjI3IDgyM0wxNDUxIDEwODNRMTQ0OCAxMDE1IDE0MzAuMCA5NDcuMFExNDEyIDg3OSAxMzg1IDgyMFpNODY1IDMzOVYxMjE2UTkxMiAxMjc4IDk3NC41IDEzMjQuNVExMDM3IDEzNzEgMTEwNyAxMzk5VjYzN0wxNDUwIDcxMFExNDQ4IDY0NCAxNDMxLjAgNTc1LjBRMTQxNCA1MDYgMTM4NyA0NDlaIi8+PC9nPjwvc3ZnPg==" alt="SAR">' if is_sar else (g.currency or "") -%}
 {%- set green = "#11805a" -%}
 {%- set accent = "#6b0f2d" -%}
 {%- set line = "#a9b3c6" -%}
@@ -22,6 +26,7 @@
 	.gz { font-family: 'Green Latin', 'Green SAR', 'Green Arabic', Calibri, Carlito, Arial, sans-serif; font-size: 9pt; color: #222; }
 	.gz table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 	.gz td, .gz th { vertical-align: middle; }
+	.gz .sarimg { height: 0.729em; width: auto; vertical-align: -0.009em; }
 	.gz .ar { direction: rtl; unicode-bidi: embed; font-family: 'Green Arabic', 'Green Latin', Arial, sans-serif; font-size: 1.12em; }
 	/* Arabic spans must carry the colour themselves (the PDF engine drops the inherited colour on rtl text) */
 	.gz th .ar, .gz .pill .ar, .gz tr.grand .ar { color: #fff !important; }
@@ -133,10 +138,10 @@
 				<th>Nature of goods or Service<br><span class="ar">تفاصيل السلع أو الخدمات</span></th>
 				<th>UOM<br><span class="ar">الوحدة</span></th>
 				<th>Quantity<br><span class="ar">الكمية</span></th>
-				<th>Unit Price ({{ cur }})<br><span class="ar">سعر الوحدة</span></th>
-				<th>Amount ({{ cur }})<br><span class="ar">المبلغ</span></th>
-				<th>VAT Amount ({{ cur }})<br><span class="ar">مبلغ الضريبة</span></th>
-				<th class="last">Total Amount ({{ cur }})<br><span class="ar">المبلغ الإجمالي</span></th>
+				<th>Unit Price<br><span class="ar">سعر الوحدة</span></th>
+				<th>Amount<br><span class="ar">المبلغ</span></th>
+				<th>VAT Amount<br><span class="ar">مبلغ الضريبة</span></th>
+				<th class="last">Total Amount<br><span class="ar">المبلغ الإجمالي</span></th>
 			</tr>
 		</thead>
 		<tbody>
@@ -163,15 +168,15 @@
 					<div class="hd">Amount in Words | <span class="ar">المبلغ بالكلمة</span>:</div>
 					<div class="tx">{{ g.in_words }}</div>
 					<div class="tx ar" style="text-align:right">{{ g.words_ar }}</div>
-					<div class="out">Outstanding Balance | <span class="ar">رصيد المستحق</span>:<b>{{ cur }} {{ g.outstanding }}</b></div>
+					<div class="out">Outstanding Balance | <span class="ar">رصيد المستحق</span>:<b>{{ sa|safe }} {{ g.outstanding }}</b></div>
 				</div>
 			</td>
 			<td style="vertical-align:top">
 				<table class="rows">
-					<tr><td>Total excluding VAT | <span class="ar">الإجمالي غير شامل الضريبة</span></td><td class="amt">{{ cur }} {{ g.amount }}</td></tr>
-					<tr><td>Discount | <span class="ar">خصم</span></td><td class="amt">{{ cur }} {{ g.discount }}</td></tr>
-					<tr><td>Total {{ g.vat_label_en }} | <span class="ar">{{ g.vat_label_ar }}</span></td><td class="amt">{{ cur }} {{ g.vat_total }}</td></tr>
-					<tr class="grand"><td>Grand Total | <span class="ar">الإجمالي الصافي</span></td><td class="amt">{{ cur }} {{ g.grand_total }}</td></tr>
+					<tr><td>Total excluding VAT | <span class="ar">الإجمالي غير شامل الضريبة</span></td><td class="amt">{{ sk|safe }} {{ g.amount }}</td></tr>
+					<tr><td>Discount | <span class="ar">خصم</span></td><td class="amt">{{ sk|safe }} {{ g.discount }}</td></tr>
+					<tr><td>Total {{ g.vat_label_en }} | <span class="ar">{{ g.vat_label_ar }}</span></td><td class="amt">{{ sk|safe }} {{ g.vat_total }}</td></tr>
+					<tr class="grand"><td>Grand Total | <span class="ar">الإجمالي الصافي</span></td><td class="amt">{{ sw|safe }} {{ g.grand_total }}</td></tr>
 				</table>
 			</td>
 		</tr>
