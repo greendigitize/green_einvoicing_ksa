@@ -1,6 +1,6 @@
 // Green E-Invoicing KSA - print guard for issued invoices.
-// If the company's or customer's details (VAT, CR, address ...) changed after the invoice was issued,
-// ask before printing: print the details as issued, or print with the current ones.
+// An issued invoice is never changed (ZATCA rule). If the company's or customer's details (VAT, CR, address ...)
+// were edited after issue, the print still shows the details as issued; this tells the user why.
 (function () {
 	if (!(window.frappe && frappe.ui && frappe.ui.form && frappe.ui.form.Form)) return;
 	const proto = frappe.ui.form.Form.prototype;
@@ -25,31 +25,21 @@
 				const rows = changes
 					.map((c) => `<tr><td><b>${esc(__(c.label))}</b></td><td>${esc(c.old)}</td><td>${esc(c.new)}</td></tr>`)
 					.join("");
-				const print_with = (mode) => {
-					frappe.call({
-						method: "green_einvoicing_ksa.api.set_print_details",
-						args: { doctype: frm.doctype, name: frm.doc.name, mode },
-						freeze: true,
-						callback() {
-							d.hide();
-							original.apply(frm, args);
-						},
-					});
-				};
 				const d = new frappe.ui.Dialog({
 					title: __("Details changed since this invoice was issued"),
 					fields: [
 						{
 							fieldtype: "HTML",
 							options:
-								`<p>${__("Some company or customer details are different now. Which details should be printed?")}</p>` +
-								`<table class="table table-bordered table-sm"><thead><tr><th></th><th>${__("As issued")}</th><th>${__("Now")}</th></tr></thead><tbody>${rows}</tbody></table>`,
+								`<p>${__("This invoice will print with the details it was issued with, so it matches the invoice reported to ZATCA. To bill the new details, issue a Credit Note and a new invoice.")}</p>` +
+								`<table class="table table-bordered table-sm"><thead><tr><th></th><th>${__("As issued (printed)")}</th><th>${__("Now")}</th></tr></thead><tbody>${rows}</tbody></table>`,
 						},
 					],
 					primary_action_label: __("Print as issued"),
-					primary_action: () => print_with("As Issued"),
-					secondary_action_label: __("Print with current details"),
-					secondary_action: () => print_with("Current"),
+					primary_action: () => {
+						d.hide();
+						original.apply(frm, args);
+					},
 				});
 				d.show();
 			},

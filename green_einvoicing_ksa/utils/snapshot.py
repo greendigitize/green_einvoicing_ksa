@@ -2,7 +2,7 @@
 
 A submitted (and ZATCA-sent) invoice keeps printing the details it was issued with, even if the
 customer's or company's address, VAT number or CR number is changed later. The user can choose
-to print with the current details instead (see api.party_changes / api.set_print_details).
+(see api.party_changes).
 """
 import json
 
@@ -88,8 +88,8 @@ def _stored(doc):
 
 
 def apply_snapshot(doc, ctx):
-	"""Print the issued details, unless the user chose the current ones."""
-	if doc.get("docstatus") != 1 or doc.get("green_print_details") == "Current":
+	"""An issued invoice always prints the details it was issued with (they match the ZATCA XML and QR)."""
+	if doc.get("docstatus") != 1:
 		return
 	stored = _stored(doc)
 	if not stored:

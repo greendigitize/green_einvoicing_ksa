@@ -98,15 +98,6 @@ def party_changes(doctype, name):
 
 
 @frappe.whitelist()
-def set_print_details(doctype, name, mode):
-	"""Remember whether this invoice prints the details as issued or the current ones."""
-	if doctype not in INVOICE_DOCTYPES or mode not in ("As Issued", "Current"):
-		frappe.throw(_("Not allowed"), frappe.PermissionError)
-	frappe.has_permission(doctype, "read", doc=name, throw=True)
-	frappe.db.set_value(doctype, name, "green_print_details", mode, update_modified=False)
-
-
-@frappe.whitelist()
 def update_issued_invoice(doctype, name, sales_person=None, warehouse=None):
 	"""Change only the salesperson and/or the warehouse (store) of an issued invoice.
 	Nothing that ZATCA sees is touched, so no return or cancellation is needed."""
