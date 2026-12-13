@@ -36,7 +36,6 @@ Green E-Invoicing KSA adds Saudi ZATCA e-invoicing to ERPNext without changing t
 **Protection of issued invoices**
 - After submit, customer, dates, items, prices, quantities and taxes are locked. Corrections are made with a Credit Note or Debit Note, as ZATCA requires.
 - Company and customer details (name, VAT, CR, address) are saved at issue time, and a re-print always shows the invoice as it was issued.
-- Salesperson and warehouse / store can still be changed from the **ZATCA** menu, because ZATCA does not use them.
 
 **Print formats**
 - Bilingual (English / Arabic) A4 tax invoice with a large, crisp QR code.
