@@ -62,8 +62,21 @@ function green_missing(frm, extra_fields) {
 	return missing;
 }
 
-// One-line status at the top of the form, whatever tab is open.
-// A single element is replaced on every update (never stacked), and updates are debounced while typing.
+// Top of the Green Compliance tab: Arabic marquee, then a one-line status under it.
+// Everything lives inside the tab, so the other (native) tabs of the Company form stay untouched.
+const GREEN_ZIKR = [
+	"ألا بذكر الله تطمئن القلوب",
+	"سبحان الله وبحمده سبحان الله العظيم",
+	"يا أيها الذين آمنوا صلوا عليه وسلموا تسليما",
+	"اللهم صل على محمد وعلى آل محمد",
+];
+
+function green_tab_wrapper(frm) {
+	const tab = (frm.layout.tabs || []).find((t) => t.df && t.df.fieldname === "green_compliance_tab");
+	return tab && tab.wrapper ? tab.wrapper : null;
+}
+
+// Status line + marquee (debounced while typing; one element is replaced on every update, never stacked).
 function green_banner(frm) {
 	clearTimeout(frm.__green_banner_timer);
 	frm.__green_banner_timer = setTimeout(() => green_render_banner(frm), 400);
@@ -71,33 +84,64 @@ function green_banner(frm) {
 
 function green_render_banner(frm) {
 	if (!frm.layout || !frm.layout.wrapper) return;
-	frm.layout.wrapper.find(".green-banner").remove();
-	if (frm.is_new() || !green_is_active(frm)) return;
+	const tab = green_tab_wrapper(frm);
+	if (!tab) return;
+	tab.find(".green-top").remove();
 
-	let text, bg, color;
-	if (frm.doc.green_phase === "Phase 2") {
-		text = __("ZATCA Phase 2 is active for this company.");
-		bg = "#e8f6ec";
-		color = "#1c6b35";
-	} else if (frm.doc.green_onboarding_status === "Onboarded") {
-		text = __("Onboarded with ZATCA. Phase 1 QR stays active until invoice submission is released in the next update.");
-		bg = "#eaf1fb";
-		color = "#1d4f91";
-	} else {
-		const missing = green_missing(frm, GREEN_PHASE1_FIELDS);
-		if (missing.length) {
-			text = __("ZATCA Phase 1: information missing - {0}. Invoices cannot be submitted until completed (Green Compliance tab).", [missing.join(", ")]);
-			bg = "#fdecec";
-			color = "#a12020";
-		} else {
-			text = __("ZATCA Phase 1 is ready: QR code is added to every submitted Sales Invoice.");
-			bg = "#e8f6ec";
-			color = "#1c6b35";
-		}
+	const top = $('<div class="green-top"></div>');
+	const marquee = $('<div class="green-marquee"><div class="green-marquee-track"></div></div>');
+	marquee.find(".green-marquee-track").html(
+		GREEN_ZIKR.map((t) => `<span>${t}</span>`).join('<i class="green-star">&#10035;</i>')
+	);
+	top.append(marquee);
+	const line = green_status_line(frm);
+	if (line) {
+		$('<div class="green-status"></div>')
+			.text(line.text)
+			.css({ background: line.bg, color: line.color })
+			.appendTo(top);
 	}
-	$(`<div class="green-banner" style="padding:10px 14px;margin-bottom:12px;border-radius:8px;background:${bg};color:${color}"></div>`)
-		.text(text)
-		.prependTo(frm.layout.wrapper);
+	tab.prepend(top);
+	green_foot(tab);
+}
+
+function green_status_line(frm) {
+	if (frm.is_new() || !green_is_active(frm)) return null;
+	if (frm.doc.green_phase === "Phase 2") {
+		return { text: __("ZATCA Phase 2 is active for this company."), bg: "#e8f6ec", color: "#1c6b35" };
+	}
+	if (frm.doc.green_onboarding_status === "Onboarded") {
+		return {
+			text: __("Onboarded with ZATCA. Phase 1 QR stays active until invoice submission is released in the next update."),
+			bg: "#eaf1fb",
+			color: "#1d4f91",
+		};
+	}
+	const missing = green_missing(frm, GREEN_PHASE1_FIELDS);
+	if (missing.length) {
+		return {
+			text: __("ZATCA Phase 1: information missing - {0}. Invoices cannot be submitted until completed (Green Compliance tab).", [missing.join(", ")]),
+			bg: "#fdecec",
+			color: "#a12020",
+		};
+	}
+	return { text: __("ZATCA Phase 1 is ready: QR code is added to every submitted Sales Invoice."), bg: "#e8f6ec", color: "#1c6b35" };
+}
+
+// Small credit line at the very bottom of the tab (added once).
+function green_foot(tab) {
+	if (!tab.find(".green-foot").length) {
+		$(
+			'<div class="green-foot"><span>Contact: <a href="mailto:greendigitize@gmail.com">greendigitize@gmail.com</a> by <b>HAFIZ SAQIB</b></span>' +
+				"<span>Made with &#128157; from Pakistan</span></div>"
+		).appendTo(tab);
+	}
+	// an older footer / marquee added by something else would show twice: hide it, ours is the only one
+	tab.find(".frappe-control, div").filter(function () {
+		const el = $(this);
+		return !el.closest(".green-top, .green-foot").length && !el.find(".green-top, .green-foot").length &&
+			el.children().length <= 3 && /HAFIZ SAQIB/.test(el.text()) && el.text().length < 400;
+	}).hide();
 }
 
 // Show the current native Address values without marking the form as changed.
