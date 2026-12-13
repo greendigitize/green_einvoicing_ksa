@@ -1,6 +1,7 @@
 {#- Green ZATCA Invoice: body only. The header (logo, company names) and the footer come from the ERPNext Letter Head.
     Green / maroon Odoo-style layout. Tables only, no flexbox/grid/variables, so the web view and the PDF look the same. -#}
 {%- set g = green_print_context(doc) -%}
+{%- set cur = "⃁" if g.currency == "SAR" else g.currency -%}
 {%- set green = "#11805a" -%}
 {%- set accent = "#6b0f2d" -%}
 {%- set line = "#a9b3c6" -%}
@@ -132,10 +133,10 @@
 				<th>Nature of goods or Service<br><span class="ar">تفاصيل السلع أو الخدمات</span></th>
 				<th>UOM<br><span class="ar">الوحدة</span></th>
 				<th>Quantity<br><span class="ar">الكمية</span></th>
-				<th>Unit Price<br><span class="ar">سعر الوحدة</span></th>
-				<th>Amount<br><span class="ar">المبلغ</span></th>
-				<th>VAT Amount<br><span class="ar">مبلغ الضريبة</span></th>
-				<th class="last">Total Amount<br><span class="ar">المبلغ الإجمالي</span></th>
+				<th>Unit Price ({{ cur }})<br><span class="ar">سعر الوحدة</span></th>
+				<th>Amount ({{ cur }})<br><span class="ar">المبلغ</span></th>
+				<th>VAT Amount ({{ cur }})<br><span class="ar">مبلغ الضريبة</span></th>
+				<th class="last">Total Amount ({{ cur }})<br><span class="ar">المبلغ الإجمالي</span></th>
 			</tr>
 		</thead>
 		<tbody>
@@ -162,15 +163,15 @@
 					<div class="hd">Amount in Words | <span class="ar">المبلغ بالكلمة</span>:</div>
 					<div class="tx">{{ g.in_words }}</div>
 					<div class="tx ar" style="text-align:right">{{ g.words_ar }}</div>
-					<div class="out">Outstanding Balance | <span class="ar">رصيد المستحق</span>:<b>{{ g.outstanding }} {{ g.currency }}</b></div>
+					<div class="out">Outstanding Balance | <span class="ar">رصيد المستحق</span>:<b>{{ cur }} {{ g.outstanding }}</b></div>
 				</div>
 			</td>
 			<td style="vertical-align:top">
 				<table class="rows">
-					<tr><td>Total excluding VAT | <span class="ar">الإجمالي غير شامل الضريبة</span></td><td class="amt">{{ g.amount }}</td></tr>
-					<tr><td>Discount | <span class="ar">خصم</span></td><td class="amt">{{ g.discount }}</td></tr>
-					<tr><td>Total {{ g.vat_label_en }} | <span class="ar">{{ g.vat_label_ar }}</span></td><td class="amt">{{ g.vat_total }}</td></tr>
-					<tr class="grand"><td>Grand Total | <span class="ar">الإجمالي الصافي</span></td><td class="amt">{{ g.grand_total }}</td></tr>
+					<tr><td>Total excluding VAT | <span class="ar">الإجمالي غير شامل الضريبة</span></td><td class="amt">{{ cur }} {{ g.amount }}</td></tr>
+					<tr><td>Discount | <span class="ar">خصم</span></td><td class="amt">{{ cur }} {{ g.discount }}</td></tr>
+					<tr><td>Total {{ g.vat_label_en }} | <span class="ar">{{ g.vat_label_ar }}</span></td><td class="amt">{{ cur }} {{ g.vat_total }}</td></tr>
+					<tr class="grand"><td>Grand Total | <span class="ar">الإجمالي الصافي</span></td><td class="amt">{{ cur }} {{ g.grand_total }}</td></tr>
 				</table>
 			</td>
 		</tr>

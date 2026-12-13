@@ -1,5 +1,6 @@
 {#- Green ZATCA Receipt: 80 mm thermal receipt. Body only (no letter head). Tables only, so the web view and the PDF look the same. -#}
 {%- set g = green_print_context(doc) -%}
+{%- set cur = "⃁" if g.currency == "SAR" else g.currency -%}
 {%- set fu = (frappe.utils.get_url() if (frappe.utils and frappe.utils.get_url) else "") ~ "/assets/green_einvoicing_ksa/fonts/" -%}
 {#- Paper: Frappe reads the .print-format values below (mm) for the PDF. Top margin is 1 cm, change to taste. -#}
 <style>
@@ -57,7 +58,7 @@
 			<tr>
 				<th style="text-align:left">Item<br><span class="ar">الصنف</span></th>
 				<th class="c">Qty<br><span class="ar">الكمية</span></th>
-				<th class="c">Price<br><span class="ar">السعر</span></th>
+				<th class="c">Price ({{ cur }})<br><span class="ar">السعر</span></th>
 				<th class="r">Total<br><span class="ar">الإجمالي</span></th>
 			</tr>
 		</thead>
@@ -75,12 +76,12 @@
 
 	<table class="tot" style="margin-top:4px">
 		<colgroup><col style="width:62%"><col style="width:38%"></colgroup>
-		<tr><td>Total excl. VAT | <span class="ar">الإجمالي غير شامل الضريبة</span></td><td class="r b">{{ g.amount }}</td></tr>
-		{% if g.discount and g.discount not in ("0", "0.00") %}<tr><td>Discount | <span class="ar">خصم</span></td><td class="r b">{{ g.discount }}</td></tr>{% endif %}
-		<tr><td>{{ g.vat_label_en }} | <span class="ar">{{ g.vat_label_ar }}</span></td><td class="r b">{{ g.vat_total }}</td></tr>
-		<tr class="grand"><td>Total | <span class="ar">الإجمالي</span></td><td class="r">{{ g.grand_total }} {{ g.currency }}</td></tr>
+		<tr><td>Total excl. VAT | <span class="ar">الإجمالي غير شامل الضريبة</span></td><td class="r b">{{ cur }} {{ g.amount }}</td></tr>
+		{% if g.discount and g.discount not in ("0", "0.00") %}<tr><td>Discount | <span class="ar">خصم</span></td><td class="r b">{{ cur }} {{ g.discount }}</td></tr>{% endif %}
+		<tr><td>{{ g.vat_label_en }} | <span class="ar">{{ g.vat_label_ar }}</span></td><td class="r b">{{ cur }} {{ g.vat_total }}</td></tr>
+		<tr class="grand"><td>Total | <span class="ar">الإجمالي</span></td><td class="r">{{ cur }} {{ g.grand_total }}</td></tr>
 		{% if g.payment_type %}<tr><td>Paid by | <span class="ar">طريقة الدفع</span></td><td class="r b">{{ g.payment_type }}</td></tr>{% endif %}
-		{% if g.outstanding and g.outstanding not in ("0", "0.00") %}<tr><td>Balance | <span class="ar">المتبقي</span></td><td class="r b">{{ g.outstanding }} {{ g.currency }}</td></tr>{% endif %}
+		{% if g.outstanding and g.outstanding not in ("0", "0.00") %}<tr><td>Balance | <span class="ar">المتبقي</span></td><td class="r b">{{ cur }} {{ g.outstanding }}</td></tr>{% endif %}
 	</table>
 
 	<div class="qr">{% if g.qr_print_uri or g.qr_uri %}<img src="{{ g.qr_print_uri or g.qr_uri }}">{% elif g.qr_text %}<div style="font-size:6pt;word-break:break-all">{{ g.qr_text }}</div>{% endif %}</div>
