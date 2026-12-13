@@ -4,6 +4,7 @@ app_publisher = "Green Digitize"
 app_description = "ZATCA Phase 1 and Phase 2 e-invoicing for KSA on ERPNext"
 app_email = "greendigitize@gmail.com"
 app_license = "mit"
+required_apps = ["erpnext"]
 
 # Everything is created/updated idempotently (custom fields, print formats, tax templates, workspace links),
 # so running migrate again is always safe.

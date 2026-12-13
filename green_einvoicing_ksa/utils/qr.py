@@ -1,6 +1,5 @@
 """ZATCA Phase 1 QR (TLV, Base64) and QR image helper."""
 import base64
-from io import BytesIO
 
 
 def tlv(tag, value):
