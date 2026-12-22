@@ -147,7 +147,10 @@ LOCKED_TAX_FIELDS = ("charge_type", "account_head", "rate", "tax_amount")
 
 
 def _norm(value):
-	return round(flt(value), 4) if isinstance(value, (int, float)) else (value or "")
+	"""None, empty and zero are the same value, so a form sending null for 0 is not a change."""
+	if value in (None, "", 0):
+		return ""
+	return round(flt(value), 4) if isinstance(value, (int, float)) else value
 
 
 def _rows(doc, table, fields):

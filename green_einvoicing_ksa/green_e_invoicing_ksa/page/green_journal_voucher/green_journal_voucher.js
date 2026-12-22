@@ -207,7 +207,7 @@ class GreenJournalVoucher {
 				<a class="btn btn-primary btn-sm" target="_blank" href="${q("&trigger_print=1")}">${__("Print")}</a>
 				<a class="btn btn-default btn-sm" target="_blank" href="/api/method/frappe.utils.print_format.download_pdf?doctype=Journal%20Entry&name=${encodeURIComponent(v.name)}&format=Green%20Journal%20Voucher&no_letterhead=1">${__("PDF")}</a>
 				<button class="btn btn-default btn-sm b-xls">${__("Export Excel")}</button>
-				<a class="btn btn-default btn-sm" href="/app/journal-entry/${encodeURIComponent(v.name)}">${__("Open in ERPNext")}</a>
+				<button class="btn btn-default btn-sm b-open">${__("Open in ERPNext")}</button>
 			</div>
 			<div class="paper">
 				<h3>${__("Journal Voucher")} #${esc(v.name)} <span class="indicator-pill ${v.docstatus === 1 ? "green" : v.docstatus === 2 ? "red" : "orange"}" style="font-size:12px;vertical-align:middle">${status}</span></h3>
@@ -224,6 +224,7 @@ class GreenJournalVoucher {
 		this.$view.find(".b-back").on("click", () => frappe.set_route("green-journal-voucher"));
 		this.$view.find(".b-prev").on("click", () => frappe.set_route("green-journal-voucher", this.names[i - 1]));
 		this.$view.find(".b-next").on("click", () => frappe.set_route("green-journal-voucher", this.names[i + 1]));
+		this.$view.find(".b-open").on("click", () => frappe.set_route("Form", "Journal Entry", v.name));
 		this.$view.find(".b-xls").on("click", () => green_post("/api/method/green_einvoicing_ksa.api.export_vouchers", { name: v.name }));
 		this.$list.hide();
 		this.$new.hide();
