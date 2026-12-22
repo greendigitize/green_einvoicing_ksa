@@ -12,15 +12,15 @@
 	.gj { font-family: 'Green Latin', 'Green Arabic', Calibri, Carlito, Arial, sans-serif; font-size: 8.5pt; color: #222; }
 	.gj h2 { font-size: 12pt; font-weight: bold; margin: 0 0 4px 0; }
 	.gj h2 small { font-size: 8.5pt; font-weight: normal; color: #555; }
-	.gj .meta { margin-bottom: 6px; line-height: 1.3; }
-	.gj table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+	.gj .meta { margin-bottom: 6px; line-height: 1.3; font-size: 11pt; }
+	.gj table { font-size: 6.5pt; width: 100%; border-collapse: collapse; table-layout: fixed; }
 	.gj th, .gj td { border: 1px solid #888; padding: 2px 5px; vertical-align: top; text-align: left; word-wrap: break-word; }
 	.gj th { background: #e6e6e6; font-weight: bold; }
-	.gj td.n, .gj th.n { text-align: right; width: 80px; }
+	.gj td.n, .gj th.n { text-align: right; width: 75px; white-space: nowrap; }
 	.gj tr.tot td { background: #e6e6e6; font-weight: bold; }
 	.gj .sarimg { height: 0.729em; width: auto; vertical-align: -0.009em; }
 	.gj .ar { font-family: 'Green Arabic', 'Green Latin', Arial, sans-serif; }
-	.gj .sub { color: #555; font-size: 7pt; }
+	.gj .sub { color: #555; font-size: 5.5pt; }
 	.gj .sign { margin-top: 24px; }
 	.gj .sign td { border: 0; text-align: center; padding-top: 2px; width: 33%; }
 	.gj .sign td.nm { padding: 0 0 3px; font-weight: bold; height: 14px; vertical-align: bottom; }
@@ -31,7 +31,6 @@
 	<h2>{{ _("Journal Voucher") }} #{{ doc.name }}{% if doc.voucher_type != "Journal Entry" %} <small>({{ _(doc.voucher_type) }})</small>{% endif %}</h2>
 	<div class="meta">
 		<div>{{ _("Date") }}: {{ frappe.utils.formatdate(doc.posting_date, "dd/mm/yyyy") }}</div>
-		{%- if doc.user_remark %}<div>{{ _("Description") }}: <span class="ar" dir="auto">{{ doc.user_remark | e }}</span></div>{% endif %}
 		{%- if doc.cheque_no %}<div>{{ _("Reference") }}: {{ doc.cheque_no | e }}</div>{% endif %}
 	</div>
 	<table>
