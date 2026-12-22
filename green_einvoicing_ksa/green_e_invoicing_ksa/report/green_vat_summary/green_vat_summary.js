@@ -5,7 +5,7 @@ frappe.query_reports["Green VAT Summary"] = {
 			label: __("Company"),
 			fieldtype: "Link",
 			options: "Company",
-			default: frappe.defaults.get_user_default("Company"),
+			default: frappe.defaults.get_user_default("Company") || frappe.defaults.get_default("company"),
 			reqd: 1,
 		},
 		{
@@ -43,6 +43,17 @@ frappe.query_reports["Green VAT Summary"] = {
 			default: "Month",
 		},
 	],
+
+	// Run the report as soon as it opens (no need to press Search or change a filter first).
+	onload(report) {
+		const run = () => report.refresh();
+		if (report.get_filter_value("company")) return setTimeout(run, 200);
+		// no default company for this user: take the first one so the report still opens ready
+		frappe.db.get_list("Company", { fields: ["name"], limit: 1 }).then((rows) => {
+			if (rows && rows.length) report.set_filter_value("company", rows[0].name);
+			setTimeout(run, 200);
+		});
+	},
 };
 
 function green_period_range(period) {

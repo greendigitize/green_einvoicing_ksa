@@ -28,4 +28,9 @@ frappe.query_reports["Green ZATCA Status"] = {
 			options: "\nPhase 1\nNot Submitted\nSubmitted\nError",
 		},
 	],
+
+	// Run the report as soon as it opens.
+	onload(report) {
+		setTimeout(() => report.refresh(), 200);
+	},
 };
