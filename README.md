@@ -8,11 +8,34 @@ Phase 1 (Generation) and Phase 2 (Integration) · ERPNext v15 and v16 · MIT Lic
 
 </div>
 
+<p align="center">
+  <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-green.svg">
+  <img alt="ERPNext" src="https://img.shields.io/badge/ERPNext-v15%20%7C%20v16-0089FF?logo=erpnext&logoColor=white">
+  <img alt="Frappe" src="https://img.shields.io/badge/Frappe-Framework-black">
+  <img alt="ZATCA" src="https://img.shields.io/badge/ZATCA-Phase%201%20%2B%202-1f8a4c">
+  <img alt="Saudi Arabia" src="https://img.shields.io/badge/Made%20for-Saudi%20Arabia-006C35">
+  <img alt="Free" src="https://img.shields.io/badge/Price-Free%20Forever-brightgreen">
+  <img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-blue.svg">
+</p>
+
+<p align="center">
+  <img src="./assets/01-compliance.png" width="100%">
+</p>
+
+<p align="center">
+  <img src="./assets/02-invoice.png" width="100%">
+</p>
+
+<p align="center">
+  <img src="./assets/03-qrcode.png" width="100%">
+</p>
+
+
 ---
 
 ## Overview
 
-Green E-Invoicing KSA adds Saudi ZATCA e-invoicing to ERPNext without changing the way you already work. It uses the native Sales Invoice and POS Invoice, adds a **Green Compliance** tab to the Company, and takes care of QR codes, XML, signing and reporting to ZATCA.
+Green E-Invoicing KSA adds Saudi ZATCA e-invoicing to ERPNext without changing the way you already work. It uses the native Sales Invoice and POS Invoice, adds a **Green ZATCA Compliance** tab to the Company, and takes care of QR codes, XML, signing and reporting to ZATCA.
 
 ## Features
 
@@ -36,7 +59,6 @@ Green E-Invoicing KSA adds Saudi ZATCA e-invoicing to ERPNext without changing t
 **Protection of issued invoices**
 - After submit, customer, dates, items, prices, quantities and taxes are locked. Corrections are made with a Credit Note or Debit Note, as ZATCA requires.
 - Company and customer details (name, VAT, CR, address) are saved at issue time, and a re-print always shows the invoice as it was issued.
-- Salesperson and warehouse / store can still be changed from the **ZATCA** menu, because ZATCA does not use them.
 
 **Print formats**
 - Bilingual (English / Arabic) A4 tax invoice with a large, crisp QR code.
@@ -45,11 +67,11 @@ Green E-Invoicing KSA adds Saudi ZATCA e-invoicing to ERPNext without changing t
 
 **Green Journal Voucher**
 - Search any voucher (from the native form, an import or the Green page) by date, account, party, text or amount, and view it in a simple Account | Description | Debit | Credit layout.
-- Print, PDF and Excel export, one voucher or the whole search.
+- Print, PDF and Excel export, one voucher or the whole search, with your Letter Head and the name of the user who issued it.
 
 **Ready for Saudi businesses**
 - Saudi VAT 15% tax templates and the SAR currency are prepared automatically.
-- Reports: **Green VAT Summary** and **Green ZATCA Status**.
+- Reports: **Green VAT Summary** and **Green ZATCA Status**, and the **Green Journal Voucher** page, all in the Accounting workspace card **Green ZATCA Master**.
 - Status and errors shown on every invoice.
 
 ## Benefits
@@ -85,15 +107,37 @@ bench restart
 
 > Always test in Sandbox or Simulation before using Production, and keep your own VAT advisor in the loop. The software is provided as is, without warranty.
 
-## Note for Test Servers and Multi-Site Benches
+## PDF and Multi-Site Note (Test Servers)
 
-PDFs are generated on the server, so the server must be able to reach its own site name. This is automatic on a normal domain or IP. If you test with a made-up site name (for example `frappe.com`) or run several sites on one bench (multitenancy), and a PDF fails with `HostNotFoundError`, add each site name to the server's hosts file:
+PDFs are generated on the server, which has to be able to open its own site name. This works automatically with a real domain or when you open the site by its IP address. If you use made-up site names (for example `frappe.com` or `company.local`) that exist only in the hosts file of your **Windows computer**, or you run several sites on one bench (multitenancy), the server itself does not know those names and a PDF fails with `HostNotFoundError`.
 
-```
+Fix: on the **server**, map every site name to `127.0.0.1`, one line per site.
+
+**Linux server (Ubuntu / Debian)**
+
+```bash
 echo "127.0.0.1 your-site-name" | sudo tee -a /etc/hosts
 ```
 
-Use one line per site. The app's own fonts are loaded from the app folder, so this is only needed for resources outside the app (for example a Letter Head logo).
+Repeat for each site, for example:
+
+```bash
+echo "127.0.0.1 company1.local" | sudo tee -a /etc/hosts
+echo "127.0.0.1 company2.local" | sudo tee -a /etc/hosts
+```
+
+**Windows computer (only for opening the site in your browser)**
+
+Open Notepad as Administrator, open `C:\Windows\System32\drivers\etc\hosts` and add one line per site with the **server's IP address**, then save:
+
+```
+192.168.8.68  your-site-name
+192.168.8.68  company1.local
+```
+
+On Windows the line points to the server's IP. On the Linux server itself it points to `127.0.0.1`. If you open the site directly by IP address (for example `http://192.168.8.68`) no hosts entry is needed in the browser, but the server still needs the `127.0.0.1` line if the site name is not a real domain.
+
+The app's own fonts are loaded from the app folder, so this is only needed for things outside the app, such as a Letter Head logo.
 
 ## Support and Contact
 
