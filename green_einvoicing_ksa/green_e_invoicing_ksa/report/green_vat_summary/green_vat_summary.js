@@ -44,14 +44,18 @@ frappe.query_reports["Green VAT Summary"] = {
 		},
 	],
 
-	// Run the report as soon as it opens (no need to press Search or change a filter first).
+	// Run the report every time the page is opened or shown again (not only after a filter is changed),
+	// so new invoices are always included without pressing refresh.
 	onload(report) {
-		const run = () => report.refresh();
-		if (report.get_filter_value("company")) return setTimeout(run, 200);
-		// no default company for this user: take the first one so the report still opens ready
-		frappe.db.get_list("Company", { fields: ["name"], limit: 1 }).then((rows) => {
-			if (rows && rows.length) report.set_filter_value("company", rows[0].name);
-			setTimeout(run, 200);
+		green_refresh_on_show(report, () => {
+			if (report.get_filter_value("company")) return true;
+			// no default company for this user: take the first one so the report still opens ready
+			frappe.db.get_list("Company", { fields: ["name"], limit: 1 }).then((rows) => {
+				if (rows && rows.length) report.set_filter_value("company", rows[0].name);
+				else return;
+				report.refresh();
+			});
+			return false;
 		});
 	},
 };
@@ -72,4 +76,16 @@ function green_period_range(period) {
 		case "Last Year": return span("year", true);
 		default: return null;
 	}
+}
+
+function green_refresh_on_show(report, ready) {
+	let last = 0;
+	const run = () => {
+		const now = Date.now();
+		if (now - last < 800) return; // opening fires the event more than once
+		last = now;
+		if (!ready || ready()) setTimeout(() => report.refresh(), 150);
+	};
+	$(report.page.wrapper).on("show", run);
+	run();
 }

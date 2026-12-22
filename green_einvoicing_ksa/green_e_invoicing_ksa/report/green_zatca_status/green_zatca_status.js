@@ -29,8 +29,15 @@ frappe.query_reports["Green ZATCA Status"] = {
 		},
 	],
 
-	// Run the report as soon as it opens.
+	// Run the report every time the page is opened or shown again.
 	onload(report) {
-		setTimeout(() => report.refresh(), 200);
+		let last = 0;
+		const run = () => {
+			if (Date.now() - last < 800) return;
+			last = Date.now();
+			setTimeout(() => report.refresh(), 150);
+		};
+		$(report.page.wrapper).on("show", run);
+		run();
 	},
 };
