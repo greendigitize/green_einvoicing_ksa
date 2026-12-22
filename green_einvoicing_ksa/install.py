@@ -6,6 +6,7 @@ from green_einvoicing_ksa.setup.print_format import (
 	ensure_default_voucher_format,
 	ensure_print_format,
 )
+from green_einvoicing_ksa.setup.uom_column import ensure_uom_column
 from green_einvoicing_ksa.setup.workspace import ensure_workspace_links
 from green_einvoicing_ksa.utils.currency_setup import ensure_saudi_currency
 from green_einvoicing_ksa.utils.tax_setup import ensure_tax_templates_for_ksa
@@ -36,6 +37,7 @@ def _run_all():
 		ensure_default_voucher_format,
 		ensure_tax_templates_for_ksa,
 		ensure_saudi_currency,
+		ensure_uom_column,
 		ensure_workspace_links,
 		ensure_phase,
 	)

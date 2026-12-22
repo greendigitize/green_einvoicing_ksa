@@ -75,6 +75,7 @@ Green E-Invoicing KSA adds Saudi ZATCA e-invoicing to ERPNext without changing t
 - Saudi VAT 15% tax templates and the SAR currency are prepared automatically.
 - Reports: **Green VAT Summary** and **Green ZATCA Status**, and the **Green Journal Voucher** page, all in the Accounting workspace card **Green ZATCA Master**.
 - Status and errors shown on every invoice.
+- The **UOM** column is shown in the items table of Sales, Purchase and POS invoices and stays there for every user (even after a hard refresh).
 
 ## Benefits
 
