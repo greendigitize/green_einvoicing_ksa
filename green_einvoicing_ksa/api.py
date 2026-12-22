@@ -348,6 +348,7 @@ def voucher_data(voucher_type, voucher_no):
 		"user_remark": remark,
 		"cheque_no": reference,
 		"docstatus": head.docstatus,
+		"issued_by": frappe.db.get_value("User", head.owner, "full_name") or head.owner,
 		"total_debit": sum(r["debit"] for r in rows),
 		"total_credit": sum(r["credit"] for r in rows),
 		"rows": rows,

@@ -58,6 +58,6 @@
 		</tbody>
 	</table>
 	<table class="sign"><tr>
-		<td>{{ _("Prepared by") }}</td><td class="gap"></td><td>{{ _("Checked by") }}</td><td class="gap"></td><td>{{ _("Approved by") }}</td>
+		<td>{{ _("Issued by") }}{% if doc.issued_by %}: <b>{{ doc.issued_by | e }}</b>{% endif %}</td><td class="gap"></td><td>{{ _("Checked by") }}</td><td class="gap"></td><td>{{ _("Approved by") }}</td>
 	</tr></table>
 </div>
