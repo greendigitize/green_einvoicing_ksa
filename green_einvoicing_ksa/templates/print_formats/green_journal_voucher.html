@@ -21,7 +21,9 @@
 	.gj .ar { font-family: 'Green Arabic', 'Green Latin', Arial, sans-serif; }
 	.gj .sub { color: #555; font-size: 9pt; }
 	.gj .sign { margin-top: 38px; }
-	.gj .sign td { border: 0; border-top: 1px solid #555; text-align: center; padding-top: 4px; width: 33%; }
+	.gj .sign td { border: 0; text-align: center; padding-top: 4px; width: 33%; }
+	.gj .sign td.nm { padding: 0 0 3px; font-weight: bold; height: 18px; vertical-align: bottom; }
+	.gj .sign td.lb { border-top: 1px solid #555; }
 	.gj .sign td.gap { border: 0; width: 5%; }
 </style>
 <div class="gj">
@@ -57,7 +59,8 @@
 		</tr>
 		</tbody>
 	</table>
-	<table class="sign"><tr>
-		<td>{{ _("Issued by") }}{% if doc.issued_by %}: <b>{{ doc.issued_by | e }}</b>{% endif %}</td><td class="gap"></td><td>{{ _("Checked by") }}</td><td class="gap"></td><td>{{ _("Approved by") }}</td>
-	</tr></table>
+	<table class="sign">
+		<tr><td class="nm"><span class="ar" dir="auto">{{ (doc.issued_by or "") | e }}</span></td><td class="gap"></td><td class="nm"></td><td class="gap"></td><td class="nm"></td></tr>
+		<tr><td class="lb">{{ _("Issued by") }}</td><td class="gap"></td><td class="lb">{{ _("Checked by") }}</td><td class="gap"></td><td class="lb">{{ _("Approved by") }}</td></tr>
+	</table>
 </div>
