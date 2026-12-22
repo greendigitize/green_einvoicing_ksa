@@ -19,13 +19,19 @@ Phase 1 (Generation) and Phase 2 (Integration) · ERPNext v15 and v16 · MIT Lic
 </p>
 
 <p align="center">
-  <a href="https://greendigitize.github.io/green_einvoicing_ksa/"><img src="./assets/01-company.png" width="85%" alt="Green E-Invoicing KSA screenshots"></a>
+  <img src="./assets/01-company.png" width="85%" alt="Green E-Invoicing KSA">
 </p>
 
 <p align="center">
-  <a href="https://greendigitize.github.io/green_einvoicing_ksa/"><b>&#9654; Open the screenshot gallery</b></a><br>
-  <sub>Company tab, invoice list, invoice with QR code, reports and more. Click the image to browse all screenshots.</sub>
+  <a href="./assets/01-company.png"><img src="./assets/01-company.png" width="150" alt="Company tab" title="Company tab"></a> 
+  <a href="./assets/02-invoice-list.png"><img src="./assets/02-invoice-list.png" width="150" alt="Invoice list" title="Invoice list"></a> 
+  <a href="./assets/03-invoice.png"><img src="./assets/03-invoice.png" width="150" alt="Invoice with QR" title="Invoice with QR"></a> 
+  <a href="./assets/04-report.png"><img src="./assets/04-report.png" width="150" alt="Report" title="Report"></a> 
+  <a href="./assets/05-zatca-status.png"><img src="./assets/05-zatca-status.png" width="150" alt="ZATCA Status" title="ZATCA Status"></a> 
+  <a href="./assets/06-vat-summary.png"><img src="./assets/06-vat-summary.png" width="150" alt="VAT Summary" title="VAT Summary"></a>
 </p>
+
+<p align="center"><sub>Click a thumbnail to open that screenshot full size.</sub></p>
 
 ---
 
