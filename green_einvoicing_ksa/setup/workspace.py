@@ -1,6 +1,6 @@
 """Add the "Green ZATCA Master" card to the native Accounting workspace.
 
-The card holds ZATCA Status, ZATCA VAT Summary and Journal Voucher (native Journal Entry).
+The card holds ZATCA Status, ZATCA VAT Summary and the Green Journal Voucher entry page.
 It is built only from the standard Workspace links table, the same on v15 and v16, so a different
 desk URL (/app/accounting or /desk/accounting) or a newer menu style does not matter.
 Best effort: the reports are always reachable from the Report list and the awesome bar, so a
@@ -16,7 +16,7 @@ REPORTS = ("Green VAT Summary", "Green ZATCA Status")
 LINKS = (
 	{"label": "ZATCA Status", "link_type": "Report", "link_to": "Green ZATCA Status", "is_query_report": 1},
 	{"label": "ZATCA VAT Summary", "link_type": "Report", "link_to": "Green VAT Summary", "is_query_report": 1},
-	{"label": "Journal Voucher", "link_type": "DocType", "link_to": "Journal Entry", "is_query_report": 0},
+	{"label": "Green Journal Voucher", "link_type": "Page", "link_to": "green-journal-voucher", "is_query_report": 0},
 )
 
 

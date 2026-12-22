@@ -1,7 +1,11 @@
 import frappe
 
 from green_einvoicing_ksa.setup.custom_fields import ensure_custom_fields
-from green_einvoicing_ksa.setup.print_format import ensure_default_print_format, ensure_print_format
+from green_einvoicing_ksa.setup.print_format import (
+	ensure_default_print_format,
+	ensure_default_voucher_format,
+	ensure_print_format,
+)
 from green_einvoicing_ksa.setup.workspace import ensure_workspace_links
 from green_einvoicing_ksa.utils.currency_setup import ensure_saudi_currency
 from green_einvoicing_ksa.utils.tax_setup import ensure_tax_templates_for_ksa
@@ -29,6 +33,7 @@ def _run_all():
 		ensure_custom_fields,
 		ensure_print_format,
 		ensure_default_print_format,
+		ensure_default_voucher_format,
 		ensure_tax_templates_for_ksa,
 		ensure_saudi_currency,
 		ensure_workspace_links,

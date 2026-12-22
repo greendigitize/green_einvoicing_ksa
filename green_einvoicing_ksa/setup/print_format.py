@@ -4,6 +4,7 @@ PRINT_FORMAT_NAME = "Green ZATCA Invoice"
 POS_PRINT_FORMAT_NAME = "Green ZATCA POS Invoice"
 RECEIPT_FORMAT_NAME = "Green ZATCA Receipt"
 POS_RECEIPT_FORMAT_NAME = "Green ZATCA POS Receipt"
+VOUCHER_FORMAT_NAME = "Green Journal Voucher"
 RETIRED = ("Green ZATCA Invoice Compact",)
 
 
@@ -13,6 +14,7 @@ FORMATS = (
 	(POS_PRINT_FORMAT_NAME, "POS Invoice", "green_zatca_invoice.html"),
 	(RECEIPT_FORMAT_NAME, "Sales Invoice", "green_zatca_receipt.html"),
 	(POS_RECEIPT_FORMAT_NAME, "POS Invoice", "green_zatca_receipt.html"),
+	(VOUCHER_FORMAT_NAME, "Journal Entry", "green_journal_voucher.html"),
 )
 
 
@@ -79,3 +81,15 @@ def _small_margins(name):
 	values = {f"margin_{side}": mm for side, mm in sizes.items() if meta.has_field(f"margin_{side}")}
 	if values:
 		frappe.db.set_value("Print Format", name, values)
+
+
+def ensure_default_voucher_format():
+	"""Journal Entry prints with the simple Green Journal Voucher layout (once, only if no default is set)."""
+	if frappe.db.get_default("green_ksa_default_print_jv_v1"):
+		return
+	if frappe.db.exists("DocType", "Journal Entry") and frappe.db.exists("Print Format", VOUCHER_FORMAT_NAME):
+		from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+		if not frappe.get_meta("Journal Entry").default_print_format:
+			make_property_setter("Journal Entry", None, "default_print_format", VOUCHER_FORMAT_NAME, "Data", for_doctype=True)
+	frappe.db.set_default("green_ksa_default_print_jv_v1", "1")

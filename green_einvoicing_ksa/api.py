@@ -145,3 +145,77 @@ def update_issued_invoice(doctype, name, sales_person=None, warehouse=None):
 	if notes:
 		doc.add_comment("Edit", "; ".join(notes))
 	return notes
+
+
+@frappe.whitelist()
+def create_voucher(company, posting_date, description=None, lines=None, submit=0):
+	"""Green Journal Voucher page: save a plain Account / Debit / Credit voucher as a native Journal Entry."""
+	from frappe.utils import cint, flt
+
+	frappe.has_permission("Journal Entry", "create", throw=True)
+	if not (company and posting_date):
+		frappe.throw(_("Company and Date are required."))
+	company_info = frappe.get_cached_value("Company", company, ["default_currency", "cost_center"], as_dict=True)
+	if not company_info:
+		frappe.throw(_("Company {0} not found.").format(company))
+
+	rows, debit, credit = [], 0.0, 0.0
+	for number, line in enumerate(frappe.parse_json(lines) or [], start=1):
+		account, dr, cr = line.get("account"), flt(line.get("debit")), flt(line.get("credit"))
+		if not (account or dr or cr):
+			continue
+		if not account:
+			frappe.throw(_("Row {0}: select an account.").format(number))
+		if dr and cr:
+			frappe.throw(_("Row {0}: enter either Debit or Credit, not both.").format(number))
+		if not (dr or cr):
+			frappe.throw(_("Row {0}: enter a Debit or a Credit amount.").format(number))
+		if dr < 0 or cr < 0:
+			frappe.throw(_("Row {0}: amounts cannot be negative.").format(number))
+
+		info = frappe.db.get_value(
+			"Account", account, ["company", "account_type", "report_type", "is_group", "account_currency"], as_dict=True
+		)
+		if not info or info.company != company or info.is_group:
+			frappe.throw(_("Row {0}: {1} is not a valid account of {2}.").format(number, account, company))
+		if info.account_currency and info.account_currency != company_info.default_currency:
+			frappe.throw(_("Row {0}: {1} is not in {2}. Use the standard Journal Entry for foreign currency.").format(
+				number, account, company_info.default_currency))
+
+		row = {
+			"account": account,
+			"debit_in_account_currency": dr,
+			"credit_in_account_currency": cr,
+			"user_remark": line.get("description") or "",
+		}
+		if info.account_type in ("Receivable", "Payable"):
+			if not line.get("party"):
+				frappe.throw(_("Row {0}: {1} needs a {2}.").format(
+					number, account, _("Customer") if info.account_type == "Receivable" else _("Supplier")))
+			row["party_type"] = "Customer" if info.account_type == "Receivable" else "Supplier"
+			row["party"] = line.get("party")
+		if info.report_type == "Profit and Loss" and company_info.cost_center:
+			row["cost_center"] = company_info.cost_center
+		rows.append(row)
+		debit += dr
+		credit += cr
+
+	if len(rows) < 2:
+		frappe.throw(_("Enter at least two lines."))
+	if round(debit - credit, 2):
+		frappe.throw(_("Debit ({0}) and Credit ({1}) must be equal.").format(round(debit, 2), round(credit, 2)))
+
+	doc = frappe.get_doc(
+		{
+			"doctype": "Journal Entry",
+			"voucher_type": "Journal Entry",
+			"company": company,
+			"posting_date": posting_date,
+			"user_remark": description or "",
+			"accounts": rows,
+		}
+	)
+	doc.insert()
+	if cint(submit):
+		doc.submit()
+	return {"name": doc.name, "docstatus": doc.docstatus}
