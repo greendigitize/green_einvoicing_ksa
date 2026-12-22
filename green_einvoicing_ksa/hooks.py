@@ -26,10 +26,10 @@ doctype_list_js = {
 }
 
 # Small look-and-feel touches (orange Green Compliance / ZATCA tabs, orange hover on workspace links)
-app_include_css = "/assets/green_einvoicing_ksa/css/green.css?v=20261214"
+app_include_css = "/assets/green_einvoicing_ksa/css/green.css?v=20261222"
 app_include_js = [
-	"/assets/green_einvoicing_ksa/js/green_home.js?v=20261214",
-	"/assets/green_einvoicing_ksa/js/green_print_guard.js?v=20261214",
+	"/assets/green_einvoicing_ksa/js/green_home.js?v=20261222",
+	"/assets/green_einvoicing_ksa/js/green_print_guard.js?v=20261222",
 ]
 
 scheduler_events = {
@@ -67,5 +67,6 @@ jinja = {
 	"methods": [
 		"green_einvoicing_ksa.utils.print_ctx.green_print_context",
 		"green_einvoicing_ksa.api.green_voucher",
+		"green_einvoicing_ksa.utils.print_ctx.green_font_base",
 	],
 }

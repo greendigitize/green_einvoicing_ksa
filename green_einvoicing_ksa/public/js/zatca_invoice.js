@@ -27,11 +27,29 @@ function green_show_qr(frm) {
 		callback(r) {
 			if (r.message) {
 				field.$wrapper.html(
-					`<img src="${r.message}" style="background:#fff;border:1px solid #ddd">`
+					`<img src="${r.message}" style="background:#fff;border:1px solid #ddd;width:182px;height:auto">`
 				);
 			}
 		},
 	});
+}
+
+// The background send can finish after the form is already open (and live updates may not reach the browser),
+// so look at the saved status a few times and reload the form when it changes.
+function green_watch_status(frm) {
+	if (frm.__green_watch) clearInterval(frm.__green_watch);
+	if (frm.doc.docstatus !== 1 || frm.doc.green_zatca_status !== "Not Submitted") return;
+	let tries = 0;
+	frm.__green_watch = setInterval(() => {
+		if (++tries > 20 || window.cur_frm !== frm || frm.is_dirty()) return clearInterval(frm.__green_watch);
+		frappe.db.get_value(frm.doctype, frm.doc.name, "green_zatca_status").then((r) => {
+			const status = r.message && r.message.green_zatca_status;
+			if (status && status !== frm.doc.green_zatca_status) {
+				clearInterval(frm.__green_watch);
+				frm.reload_doc();
+			}
+		});
+	}, 3000);
 }
 
 ["Sales Invoice", "POS Invoice"].forEach((doctype) => {
@@ -42,6 +60,7 @@ function green_show_qr(frm) {
 
 		refresh(frm) {
 			green_show_qr(frm);
+			green_watch_status(frm);
 			const status = frm.doc.green_zatca_status;
 			if (frm.doc.docstatus === 1 && status) green_change_button(frm);
 			// An invoice ZATCA already accepted can never be sent again, so the button is only for the others.
@@ -59,6 +78,7 @@ function green_show_qr(frm) {
 								message: res.queued ? __("Sending to ZATCA in the background...") : __("Already sent to ZATCA"),
 								indicator: res.queued ? "blue" : "green",
 							});
+							if (!res.queued) frm.reload_doc(); // the form was showing an old status
 						},
 					});
 				},

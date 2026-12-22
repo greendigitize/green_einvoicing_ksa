@@ -10,7 +10,8 @@
 {%- set accent = "#6b0f2d" -%}
 {%- set line = "#a9b3c6" -%}
 {#- Page margins: Frappe reads the .print-format margin-* values below (in mm) for the PDF. Change them to taste. -#}
-{%- set fu = (frappe.utils.get_url() if (frappe.utils and frappe.utils.get_url) else "") ~ "/assets/green_einvoicing_ksa/fonts/" -%}
+{%- set fb = green_font_base() -%}
+{%- set fu = (fb ~ "/") if fb else ((frappe.utils.get_url() if (frappe.utils and frappe.utils.get_url) else "") ~ "/assets/green_einvoicing_ksa/fonts/") -%}
 <style>
 	/* Fonts shipped with the app (SIL Open Font License) - nothing to install on the server */
 	@font-face { font-family: "Green Latin"; font-weight: normal; src: url("{{ fu }}Carlito-Regular.ttf") format("truetype"); }

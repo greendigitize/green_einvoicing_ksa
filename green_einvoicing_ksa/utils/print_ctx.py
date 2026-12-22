@@ -79,6 +79,23 @@ def _clock(value):
 		return cstr(value)[:8]
 
 
+def green_font_base():
+	"""Where the bundled fonts are loaded from.
+
+	While a PDF is being made on the server (wkhtmltopdf) they are read straight from the app folder, so the PDF
+	never depends on the site name resolving on the server; in the browser the normal /assets URL is used (empty
+	string = use that).
+	"""
+	path = ""
+	try:
+		path = frappe.request.path if frappe.request else ""
+	except Exception:
+		path = ""
+	if not path or "download_pdf" in path or "print_by_server" in path or "get_pdf" in path:
+		return "file://" + frappe.get_app_path("green_einvoicing_ksa", "public", "fonts")
+	return ""
+
+
 def green_print_context(doc, use_snapshot=True):
 	company = (
 		frappe.db.get_value(
