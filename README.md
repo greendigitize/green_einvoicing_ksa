@@ -77,13 +77,23 @@ bench restart
 
 ## Getting Started
 
-1. Open **Company** and go to the **Green Compliance** tab.
+1. Open **Company** and go to the **Green ZATCA Compliance** tab.
 2. Fill in the Saudi VAT number, commercial registration and address.
 3. Choose **Phase 1** (QR only) or **Phase 2** (integration with ZATCA).
 4. For Phase 2, choose the environment and enter the OTP generated in the Fatoora portal. Use **Sandbox** first to try the app safely (OTP `123345`).
 5. Create and submit Sales Invoices as usual.
 
 > Always test in Sandbox or Simulation before using Production, and keep your own VAT advisor in the loop. The software is provided as is, without warranty.
+
+## Note for Test Servers and Multi-Site Benches
+
+PDFs are generated on the server, so the server must be able to reach its own site name. This is automatic on a normal domain or IP. If you test with a made-up site name (for example `frappe.com`) or run several sites on one bench (multitenancy), and a PDF fails with `HostNotFoundError`, add each site name to the server's hosts file:
+
+```
+echo "127.0.0.1 your-site-name" | sudo tee -a /etc/hosts
+```
+
+Use one line per site. The app's own fonts are loaded from the app folder, so this is only needed for resources outside the app (for example a Letter Head logo).
 
 ## Support and Contact
 
