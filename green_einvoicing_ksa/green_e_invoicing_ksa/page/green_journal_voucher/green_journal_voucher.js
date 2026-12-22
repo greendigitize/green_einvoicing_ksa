@@ -2,12 +2,52 @@
 // with Print, PDF and Excel export. Vouchers are native Journal Entries, whichever way they were created
 // (native form, import, or the "New Voucher" button here), so the General Ledger and reports stay native.
 
+const GREEN_JV_CSS = `
+	.gjv { max-width: 1100px; margin: 0 auto; }
+	.gjv-filters, .gjv-head { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+	.gjv-filters > div { flex: 1 1 170px; min-width: 150px; }
+	.gjv-head > div { flex: 1 1 220px; }
+	.gjv-filters .form-group, .gjv-head .form-group { margin-bottom: 8px; }
+	/* same look as the native list header (Sales Invoice list): soft grey bar, muted heading text */
+	.gjv table { width: 100%; border-collapse: separate; border-spacing: 0; }
+	.gjv thead th { background: var(--bg-light-gray, #f3f3f3); color: var(--text-muted, #525252); font-weight: 500;
+		font-size: var(--text-sm, 12px); padding: 10px 12px; border: 0; text-align: left; }
+	.gjv thead th:first-child { border-radius: var(--border-radius, 8px) 0 0 var(--border-radius, 8px); }
+	.gjv thead th:last-child { border-radius: 0 var(--border-radius, 8px) var(--border-radius, 8px) 0; }
+	.gjv tbody td, .gjv tfoot td { padding: 8px 12px; border: 0; border-bottom: 1px solid var(--border-color, #ededed);
+		vertical-align: middle; color: var(--text-color, #171717); }
+	.gjv td .form-group { margin: 0; }
+	.gjv .amt { text-align: right !important; white-space: nowrap; }
+	.gjv tr.pick { cursor: pointer; }
+	.gjv tr.pick:hover td { background: var(--bg-light-gray, #f3f3f3); }
+	.gjv tr.tot td, .gjv tfoot tr.tot td { background: var(--bg-light-gray, #f3f3f3); font-weight: 600; border-bottom: 0; }
+	.gjv tr.tot td:first-child { border-radius: var(--border-radius, 8px) 0 0 var(--border-radius, 8px); }
+	.gjv tr.tot td:last-child { border-radius: 0 var(--border-radius, 8px) var(--border-radius, 8px) 0; }
+	.gjv .diff-bad { color: var(--red-600, #c0392b); }
+	.gjv .diff-ok { color: var(--green-600, #1c6b35); }
+	.gjv .x { cursor: pointer; color: var(--text-muted, #888); text-align: center; width: 28px; }
+	.gjv .x:hover { color: var(--red-600, #c0392b); }
+	.gjv .party { margin-top: 4px; }
+	.gjv .bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; align-items: center; }
+	.gjv .actions { margin-top: 12px; display: flex; gap: 8px; }
+	.gjv .paper { background: var(--card-bg, #fff); border: 1px solid var(--border-color, #ededed);
+		border-radius: var(--border-radius-lg, 12px); padding: 20px 24px; }
+	.gjv .paper h3 { font-weight: 600; font-size: var(--text-xl, 18px); margin: 0 0 12px; }
+	.gjv .meta { margin-bottom: 12px; line-height: 1.6; }
+	.gjv .sub { color: var(--text-muted, #666); font-size: 12px; }
+	.gjv .ar { unicode-bidi: plaintext; }
+	.gjv .acc { width: 34%; }
+	.gjv .more { margin: 10px 0; }
+	.gjv .muted { color: var(--text-muted, #888); padding: 16px; text-align: center; }
+`;
+
 frappe.pages["green-journal-voucher"].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({
 		parent: wrapper,
 		title: __("Green Journal Voucher"),
 		single_column: true,
 	});
+	$(`<style>${GREEN_JV_CSS}</style>`).appendTo(wrapper);
 	wrapper.green_jv = new GreenJournalVoucher(page);
 };
 
@@ -35,28 +75,6 @@ class GreenJournalVoucher {
 	build() {
 		const $main = $(this.page.main).empty();
 		$main.html(`
-			<style>
-				.gjv { max-width: 1100px; margin: 0 auto; }
-				.gjv-filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
-				.gjv-filters > div { flex: 1 1 170px; min-width: 150px; }
-				.gjv-filters .form-group { margin-bottom: 8px; }
-				.gjv table { width: 100%; border-collapse: collapse; }
-				.gjv th { background: #eef1f4; padding: 8px; border: 1px solid #cfd6de; font-weight: 700; }
-				.gjv td { padding: 6px 8px; border: 1px solid #cfd6de; vertical-align: top; }
-				.gjv .amt { text-align: right; white-space: nowrap; }
-				.gjv .tot td { background: #eef1f4; font-weight: 700; }
-				.gjv tr.pick { cursor: pointer; }
-				.gjv tr.pick:hover td { background: #f4fbf6; }
-				.gjv .bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; align-items: center; }
-				.gjv .paper { background: #fff; border: 1px solid #cfd6de; border-radius: 4px; padding: 20px 24px; }
-				.gjv .paper h3 { font-weight: 400; margin: 0 0 12px; }
-				.gjv .meta { margin-bottom: 12px; line-height: 1.6; }
-				.gjv .sub { color: #666; font-size: 12px; }
-				.gjv .ar { unicode-bidi: plaintext; }
-				.gjv .acc { width: 34%; }
-				.gjv .more { margin: 10px 0; }
-				.gjv .muted { color: #888; padding: 16px; text-align: center; }
-			</style>
 			<div class="gjv">
 				<div class="gjv-list">
 					<div class="gjv-filters"></div>
@@ -243,24 +261,6 @@ class GreenVoucherEntry {
 	build() {
 		const $main = $(this.parent).empty();
 		$main.html(`
-			<style>
-				.gjv { max-width: 980px; margin: 0 auto; }
-				.gjv-head { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
-				.gjv-head > div { flex: 1 1 220px; }
-				.gjv table { width: 100%; border-collapse: collapse; }
-				.gjv th { background: #eef1f4; padding: 8px; border: 1px solid #cfd6de; font-weight: 700; }
-				.gjv td { padding: 4px 6px; border: 1px solid #cfd6de; vertical-align: top; }
-				.gjv td .form-group { margin: 0; }
-				.gjv .amt { text-align: right; }
-				.gjv .tot td { background: #eef1f4; font-weight: 700; }
-				.gjv .tot .diff-bad { color: #c0392b; }
-				.gjv .tot .diff-ok { color: #1c6b35; }
-				.gjv .x { cursor: pointer; color: #999; text-align: center; width: 28px; }
-				.gjv .x:hover { color: #c0392b; }
-				.gjv .party { margin-top: 4px; }
-				.gjv .last { margin: 10px 0; padding: 8px 12px; border: 1px solid rgba(47,158,68,.35); border-radius: 4px; background: #f4fbf6; }
-				.gjv .actions { margin-top: 12px; display: flex; gap: 8px; }
-			</style>
 			<div class="gjv">
 				<div class="last" style="display:none"></div>
 				<div class="gjv-head">
@@ -272,8 +272,8 @@ class GreenVoucherEntry {
 					<thead><tr>
 						<th style="width:34%">${__("Account")}</th>
 						<th>${__("Description")}</th>
-						<th style="width:130px">${__("Debit")}</th>
-						<th style="width:130px">${__("Credit")}</th>
+						<th class="amt" style="width:130px">${__("Debit")}</th>
+						<th class="amt" style="width:130px">${__("Credit")}</th>
 						<th style="width:28px"></th>
 					</tr></thead>
 					<tbody class="gjv-rows"></tbody>
