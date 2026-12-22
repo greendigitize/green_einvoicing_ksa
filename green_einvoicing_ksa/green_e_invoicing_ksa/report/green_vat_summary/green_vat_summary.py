@@ -11,6 +11,8 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate
 
+from green_einvoicing_ksa.utils.item_tax import item_rate
+
 DOCS = (
 	("Sales", "Sales Invoice", "Sales Taxes and Charges", "Sales Invoice Item"),
 	("Purchases", "Purchase Invoice", "Purchase Taxes and Charges", "Purchase Invoice Item"),
@@ -77,7 +79,10 @@ def get_rows(filters, currency):
 		by_name = {i.name: i for i in invoices}
 		names = list(by_name)
 
-		tax_fields = ["parent", "account_head", "rate", "base_tax_amount", "charge_type", "item_wise_tax_detail"]
+		tax_fields = ["parent", "account_head", "rate", "base_tax_amount", "charge_type"]
+		has_detail = frappe.get_meta(tax_dt).has_field("item_wise_tax_detail")
+		if has_detail:
+			tax_fields.append("item_wise_tax_detail")
 		if parent_dt == "Purchase Invoice":
 			tax_fields += ["category", "add_deduct_tax"]
 		tax_rows = frappe.get_all(
@@ -97,13 +102,15 @@ def get_rows(filters, currency):
 		}
 
 		items = defaultdict(lambda: defaultdict(float))
+		item_rows = defaultdict(list)
 		for it in frappe.get_all(
 			item_dt,
 			filters={"parent": ("in", names), "parenttype": parent_dt},
-			fields=["parent", "item_code", "item_name", "base_net_amount"],
+			fields=["parent", "item_code", "item_name", "base_net_amount", "item_tax_rate"],
 			limit_page_length=0,
 		):
 			items[it.parent][it.item_code or it.item_name] += flt(it.base_net_amount)
+			item_rows[it.parent].append(it)
 
 		for tr in tax_rows:
 			acc = accounts.get(tr.account_head)
@@ -117,11 +124,19 @@ def get_rows(filters, currency):
 			conv = flt(inv.conversion_rate) or 1.0
 
 			detail = {}
-			if tr.item_wise_tax_detail:
+			if has_detail and tr.item_wise_tax_detail:
 				try:
 					detail = json.loads(tr.item_wise_tax_detail)
 				except ValueError:
 					detail = {}
+			elif not has_detail:
+				# newer ERPNext: no JSON on the tax row, so use net amount x the item's own rate
+				for it in item_rows[tr.parent]:
+					key = it.item_code or it.item_name
+					rate = item_rate(it, tr)
+					entry = detail.setdefault(key, [rate, 0])
+					entry[0] = max(entry[0], rate)
+					entry[1] += flt(it.base_net_amount) / conv * rate / 100
 
 			if detail:
 				for key, value in detail.items():

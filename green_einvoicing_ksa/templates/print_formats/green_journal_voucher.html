@@ -1,4 +1,5 @@
-{#- Green Journal Voucher: simple Account | Description | Debit | Credit layout for a native Journal Entry. -#}
+{#- Green Journal Voucher: simple Account | Description | Debit | Credit layout for any voucher. -#}
+{%- set doc = green_voucher(doc) -%}
 {%- set cur = frappe.get_cached_value("Company", doc.company, "default_currency") if doc.company else "" -%}
 {%- set sym = '<img class="sarimg" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMzU5IiBoZWlnaHQ9IjE0OTMiIHZpZXdCb3g9IjkyIC0xNDc0IDEzNTkgMTQ5MyI+PGcgdHJhbnNmb3JtPSJzY2FsZSgxLC0xKSI+PHBhdGggZmlsbD0iIzIyMjIyMiIgZD0iTTkyIDE0MVE5MSAyMTAgMTA3LjAgMjc2LjVRMTIzIDM0MyAxNTIgNDAxTDUxMSA0NzhWMTI5M1E1NTcgMTM1NiA2MjEuNSAxNDAzLjVRNjg2IDE0NTEgNzUxIDE0NzRWNDk5UTc1MSA0ODEgNzQ1LjAgNDYzLjBRNzM5IDQ0NSA3MjkgNDMwTDY1MCAzMTFRNjMwIDI4MSA1OTkuNSAyNjEuNVE1NjkgMjQyIDUzNCAyMzRaTTg2MCAtMTlRODY0IDQ3IDg3OS4wIDExNS4wUTg5NCAxODMgOTI0IDI0NEwxNDUwIDM1NVExNDQ4IDI4NyAxNDMwLjUgMjE4LjBRMTQxMyAxNDkgMTM4NSA5NVpNMTY2IDU2M1ExNjQgNjM0IDE4MS41IDcwMC4wUTE5OSA3NjYgMjI3IDgyM0wxNDUxIDEwODNRMTQ0OCAxMDE1IDE0MzAuMCA5NDcuMFExNDEyIDg3OSAxMzg1IDgyMFpNODY1IDMzOVYxMjE2UTkxMiAxMjc4IDk3NC41IDEzMjQuNVExMDM3IDEzNzEgMTEwNyAxMzk5VjYzN0wxNDUwIDcxMFExNDQ4IDY0NCAxNDMxLjAgNTc1LjBRMTQxNCA1MDYgMTM4NyA0NDlaIi8+PC9nPjwvc3ZnPg==" alt="SAR">' if cur == "SAR" else cur -%}
 {%- set fu = (frappe.utils.get_url() if (frappe.utils and frappe.utils.get_url) else "") ~ "/assets/green_einvoicing_ksa/fonts/" -%}
@@ -24,7 +25,7 @@
 	.gj .sign td.gap { border: 0; width: 5%; }
 </style>
 <div class="gj">
-	<h2>{{ _("Journal Voucher") }} #{{ doc.name }}</h2>
+	<h2>{{ _("Journal Voucher") }} #{{ doc.name }}{% if doc.voucher_type != "Journal Entry" %} <small>({{ _(doc.voucher_type) }})</small>{% endif %}</h2>
 	<div class="meta">
 		<div>{{ _("Date") }}: {{ frappe.utils.formatdate(doc.posting_date, "dd/mm/yyyy") }}</div>
 		{%- if doc.user_remark %}<div>{{ _("Description") }}: <span class="ar" dir="auto">{{ doc.user_remark | e }}</span></div>{% endif %}
@@ -38,16 +39,15 @@
 			<th class="n">{{ _("Credit") }}</th>
 		</tr></thead>
 		<tbody>
-		{%- for row in doc.accounts %}
-			{%- set acc = frappe.db.get_value("Account", row.account, ["account_number", "account_name"], as_dict=True) %}
+		{%- for row in doc.rows %}
 			<tr>
 				<td>
-					{%- if acc and acc.account_number %}{{ acc.account_number }} &nbsp;{% endif %}<span class="ar" dir="auto">{{ (acc.account_name if acc else row.account) | e }}</span>
-					{%- if row.party %}<div class="sub"><span class="ar" dir="auto">{{ (frappe.db.get_value(row.party_type, row.party, row.party_type.lower() ~ "_name") or row.party) | e }}</span></div>{% endif %}
+					{%- if row.account_number %}{{ row.account_number }} &nbsp;{% endif %}<span class="ar" dir="auto">{{ row.account_name | e }}</span>
+					{%- if row.party_name %}<div class="sub"><span class="ar" dir="auto">{{ row.party_name | e }}</span></div>{% endif %}
 				</td>
-				<td><span class="ar" dir="auto">{{ (row.user_remark or doc.user_remark or "") | e }}</span></td>
-				<td class="n">{% if row.debit_in_account_currency %}{{ "{:,.2f}".format(row.debit_in_account_currency) }}{% endif %}</td>
-				<td class="n">{% if row.credit_in_account_currency %}{{ "{:,.2f}".format(row.credit_in_account_currency) }}{% endif %}</td>
+				<td><span class="ar" dir="auto">{{ (row.description or doc.user_remark or "") | e }}</span></td>
+				<td class="n">{% if row.debit %}{{ "{:,.2f}".format(row.debit) }}{% endif %}</td>
+				<td class="n">{% if row.credit %}{{ "{:,.2f}".format(row.credit) }}{% endif %}</td>
 			</tr>
 		{%- endfor %}
 		<tr class="tot">

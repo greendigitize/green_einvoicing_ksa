@@ -148,14 +148,82 @@ def update_issued_invoice(doctype, name, sales_person=None, warehouse=None):
 	return notes
 
 
-# ---------------------------------------------------------------- Green Journal Voucher (search / view / export)
-_STATUS = {"active": [0, 1], "submitted": [1], "draft": [0], "cancelled": [2], "all": [0, 1, 2]}
+# ---------------------------------------------------------------- Green Journal Voucher (search / view / print / export)
+# A voucher is any submitted document that posted accounting entries (Sales Invoice, Payment Entry,
+# Journal Entry ...), read from the native General Ledger, plus draft Journal Entries.
+_STATUS = {"active": ("sub", "draft"), "submitted": ("sub",), "draft": ("draft",), "cancelled": ("canc",), "all": ("sub", "draft", "canc")}
 
 
-def _voucher_names(filters, start=0, limit=50):
-	"""Names of native Journal Entries that match the search box values, newest first (permissions apply)."""
-	f = frappe.parse_json(filters) or {}
-	conds = [["Journal Entry", "docstatus", "in", _STATUS.get(f.get("status") or "active", [0, 1])]]
+def _like(text):
+	return "%" + text.replace("%", "") + "%"
+
+
+def _gl_vouchers(f, kinds, limit):
+	companies = frappe.get_list("Company", pluck="name")
+	if not companies:
+		return []
+	cond, val = ["ge.company in %(companies)s"], {"companies": companies, "limit": cint(limit)}
+	cancelled = [k for k in kinds if k in ("sub", "canc")]
+	cond.append("ge.is_cancelled in %(canc)s")
+	val["canc"] = [0 if k == "sub" else 1 for k in cancelled]
+	if f.get("company"):
+		cond.append("ge.company = %(company)s")
+		val["company"] = f["company"]
+	if f.get("from_date"):
+		cond.append("ge.posting_date >= %(from_date)s")
+		val["from_date"] = f["from_date"]
+	if f.get("to_date"):
+		cond.append("ge.posting_date <= %(to_date)s")
+		val["to_date"] = f["to_date"]
+	if f.get("account"):
+		cond.append("exists (select 1 from `tabGL Entry` g2 where g2.voucher_no = ge.voucher_no and g2.voucher_type = ge.voucher_type and g2.account = %(account)s)")
+		val["account"] = f["account"]
+	if f.get("party"):
+		cond.append("exists (select 1 from `tabGL Entry` g3 where g3.voucher_no = ge.voucher_no and g3.voucher_type = ge.voucher_type and g3.party = %(party)s)")
+		val["party"] = f["party"]
+	text = (f.get("text") or "").strip()
+	if text:
+		val["like"] = _like(text)
+		match = "ge.voucher_no like %(like)s or ge.voucher_type like %(like)s or ge.remarks like %(like)s or ge.party like %(like)s"
+		try:
+			val["amount"] = float(text.replace(",", ""))
+			match += " or exists (select 1 from `tabGL Entry` g4 where g4.voucher_no = ge.voucher_no and g4.voucher_type = ge.voucher_type and (g4.debit = %(amount)s or g4.credit = %(amount)s))"
+		except ValueError:
+			pass
+		cond.append("(" + match + ")")
+
+	rows = frappe.db.sql(
+		f"""
+		select ge.voucher_type, ge.voucher_no, min(ge.posting_date) first_date, sum(ge.debit) debit, sum(ge.credit) credit,
+			ge.company, max(ge.is_cancelled) is_cancelled, max(ge.creation) last_created,
+			max(case when ge.remarks is null or ge.remarks in ('', 'No Remarks') then null else ge.remarks end) remarks,
+			max(ge.party_type) party_type, max(ge.party) party
+		from `tabGL Entry` ge
+		where {' and '.join(cond)}
+		group by ge.voucher_type, ge.voucher_no, ge.company
+		order by first_date desc, last_created desc
+		limit %(limit)s
+		""",
+		val,
+		as_dict=True,
+	)
+	names = {}
+	for r in rows:
+		r["posting_date"], r["creation"] = r.pop("first_date"), r.pop("last_created")
+		r["docstatus"] = 2 if r.is_cancelled else 1
+		desc = r.remarks
+		if not desc and r.party:
+			key = (r.party_type, r.party)
+			if key not in names:
+				field = "customer_name" if r.party_type == "Customer" else "supplier_name" if r.party_type == "Supplier" else None
+				names[key] = (frappe.db.get_value(r.party_type, r.party, field) if field else None) or r.party
+			desc = names[key]
+		r["description"] = desc or ""
+	return rows
+
+
+def _draft_vouchers(f, limit):
+	conds = [["Journal Entry", "docstatus", "=", 0]]
 	if f.get("company"):
 		conds.append(["Journal Entry", "company", "=", f["company"]])
 	if f.get("from_date"):
@@ -168,121 +236,184 @@ def _voucher_names(filters, start=0, limit=50):
 	if f.get("party"):
 		parents = frappe.get_all("Journal Entry Account", filters={"party": f["party"]}, pluck="parent", limit_page_length=0)
 		conds.append(["Journal Entry", "name", "in", list(set(parents)) or ["-"]])
-
-	or_conds = []
-	text = (f.get("text") or "").strip()
+	or_conds, text = [], (f.get("text") or "").strip()
 	if text:
 		like = f"%{text}%"
-		or_conds += [["Journal Entry", "name", "like", like], ["Journal Entry", "user_remark", "like", like], ["Journal Entry", "cheque_no", "like", like]]
-		child = frappe.get_all(
-			"Journal Entry Account",
-			or_filters=[["user_remark", "like", like], ["party", "like", like], ["reference_name", "like", like]],
-			pluck="parent",
-			limit_page_length=2000,
-		)
-		if child:
-			or_conds.append(["Journal Entry", "name", "in", list(set(child))])
+		or_conds = [["Journal Entry", "name", "like", like], ["Journal Entry", "user_remark", "like", like]]
 		try:
 			or_conds.append(["Journal Entry", "total_debit", "=", float(text.replace(",", ""))])
 		except ValueError:
 			pass
-
-	return frappe.get_list(
+	rows = frappe.get_list(
 		"Journal Entry",
 		filters=conds,
 		or_filters=or_conds or None,
-		fields=["name", "posting_date", "user_remark", "total_debit", "total_credit", "docstatus", "company", "cheque_no", "voucher_type"],
+		fields=["name", "posting_date", "user_remark", "total_debit", "total_credit", "company", "creation"],
 		order_by="posting_date desc, creation desc",
-		start=cint(start),
 		page_length=cint(limit),
 	)
+	return [
+		frappe._dict(
+			voucher_type="Journal Entry", voucher_no=r.name, posting_date=r.posting_date, debit=r.total_debit,
+			credit=r.total_credit, company=r.company, docstatus=0, description=r.user_remark or "", creation=r.creation,
+		)
+		for r in rows
+	]
+
+
+def _voucher_list(filters, start=0, limit=50):
+	f = frappe.parse_json(filters) or {}
+	kinds = _STATUS.get(f.get("status") or "active", _STATUS["active"])
+	need = cint(start) + cint(limit)
+	rows = []
+	if "sub" in kinds or "canc" in kinds:
+		rows += _gl_vouchers(f, kinds, need)
+	if "draft" in kinds:
+		rows += _draft_vouchers(f, need)
+	rows.sort(key=lambda r: (str(r.posting_date), str(r.creation), r.voucher_no), reverse=True)
+	return rows[cint(start): cint(start) + cint(limit)]
 
 
 @frappe.whitelist()
 def search_vouchers(filters=None, start=0, page_length=50):
-	"""Green Journal Voucher: list of vouchers, from any source (native form, import, Green page)."""
+	"""Green Journal Voucher: every voucher found in the accounts, whichever way it was created."""
 	page_length = cint(page_length) or 50
-	rows = _voucher_names(filters, start, page_length + 1)
+	rows = _voucher_list(filters, start, page_length + 1)
 	return {"rows": rows[:page_length], "more": len(rows) > page_length}
 
 
-def _voucher_lines(names):
-	if not names:
-		return {}
-	lines = frappe.get_all(
-		"Journal Entry Account",
-		filters={"parent": ["in", names]},
-		fields=["parent", "idx", "account", "party_type", "party", "user_remark", "debit_in_account_currency", "credit_in_account_currency"],
-		order_by="parent, idx",
-		limit_page_length=0,
-	)
-	accounts = {
+def _account_names(accounts):
+	return {
 		a.name: a
 		for a in frappe.get_all(
-			"Account", filters={"name": ["in", list({l.account for l in lines})]}, fields=["name", "account_number", "account_name"], limit_page_length=0
+			"Account", filters={"name": ["in", list(accounts) or [""]]}, fields=["name", "account_number", "account_name"], limit_page_length=0
 		)
 	}
-	by_voucher = {}
-	for l in lines:
-		acc = accounts.get(l.account)
-		by_voucher.setdefault(l.parent, []).append(
-			{
-				"account": l.account,
-				"account_number": (acc.account_number if acc else "") or "",
-				"account_name": (acc.account_name if acc else l.account),
-				"party_type": l.party_type,
-				"party": l.party,
-				"description": l.user_remark or "",
-				"debit": flt(l.debit_in_account_currency),
-				"credit": flt(l.credit_in_account_currency),
-			}
+
+
+def _party_name(party_type, party):
+	field = "customer_name" if party_type == "Customer" else "supplier_name" if party_type == "Supplier" else None
+	return (frappe.db.get_value(party_type, party, field) if field else None) or party
+
+
+def voucher_data(voucher_type, voucher_no):
+	"""One voucher as a plain dict (also used by the print layout)."""
+	frappe.has_permission(voucher_type, "read", doc=voucher_no, throw=True)
+	head = frappe.db.get_value(voucher_type, voucher_no, ["docstatus", "company", "posting_date", "owner"], as_dict=True)
+	if not head:
+		frappe.throw(_("{0} {1} not found.").format(voucher_type, voucher_no), frappe.DoesNotExistError)
+	rows, remark, reference = [], "", ""
+	if voucher_type == "Journal Entry":
+		je = frappe.get_doc("Journal Entry", voucher_no)
+		remark, reference = je.user_remark or "", je.cheque_no or ""
+		accounts = _account_names({r.account for r in je.accounts})
+		for r in je.accounts:
+			a = accounts.get(r.account)
+			rows.append(
+				{
+					"account_number": (a.account_number if a else "") or "", "account_name": a.account_name if a else r.account,
+					"party": r.party, "party_name": _party_name(r.party_type, r.party) if r.party else "",
+					"description": r.user_remark or "", "debit": flt(r.debit_in_account_currency), "credit": flt(r.credit_in_account_currency),
+				}
+			)
+	else:
+		gl = frappe.get_all(
+			"GL Entry",
+			filters={"voucher_type": voucher_type, "voucher_no": voucher_no},
+			fields=["account", "party_type", "party", "remarks", "debit", "credit"],
+			order_by="creation, name",
+			limit_page_length=0,
 		)
-	return by_voucher
+		accounts = _account_names({g.account for g in gl})
+		for g in gl:
+			a = accounts.get(g.account)
+			text = "" if g.remarks in (None, "", "No Remarks") else g.remarks
+			rows.append(
+				{
+					"account_number": (a.account_number if a else "") or "", "account_name": a.account_name if a else g.account,
+					"party": g.party, "party_name": _party_name(g.party_type, g.party) if g.party else "",
+					"description": text, "debit": flt(g.debit), "credit": flt(g.credit),
+				}
+			)
+		remark = next((r["description"] for r in rows if r["description"]), "")
+		party = next((r["party_name"] for r in rows if r["party_name"]), "")
+		if party and not remark:
+			remark = party
+	return {
+		"voucher_type": voucher_type,
+		"name": voucher_no,
+		"posting_date": head.posting_date,
+		"company": head.company,
+		"currency": frappe.get_cached_value("Company", head.company, "default_currency"),
+		"user_remark": remark,
+		"cheque_no": reference,
+		"docstatus": head.docstatus,
+		"total_debit": sum(r["debit"] for r in rows),
+		"total_credit": sum(r["credit"] for r in rows),
+		"rows": rows,
+	}
+
+
+def green_voucher(doc):
+	"""Jinja method of the print layout: the voucher dict of a Journal Entry document."""
+	return voucher_data(doc.doctype, doc.name)
 
 
 @frappe.whitelist()
-def get_voucher(name):
-	"""One voucher in the simple Account | Description | Debit | Credit form."""
-	frappe.has_permission("Journal Entry", "read", doc=name, throw=True)
-	doc = frappe.db.get_value(
-		"Journal Entry",
-		name,
-		["name", "posting_date", "company", "user_remark", "cheque_no", "voucher_type", "total_debit", "total_credit", "docstatus", "owner"],
-		as_dict=True,
+def get_voucher(voucher_type, voucher_no):
+	return voucher_data(voucher_type, voucher_no)
+
+
+def _voucher_html(voucher_type, voucher_no):
+	"""The Debit | Credit layout with the company Letter Head (header and footer)."""
+	v = voucher_data(voucher_type, voucher_no)
+	path = frappe.get_app_path("green_einvoicing_ksa", "templates", "print_formats", "green_journal_voucher.html")
+	with open(path, encoding="utf-8") as fh:
+		body = frappe.render_template(fh.read(), {"doc": v, "green_voucher": lambda d: d})
+	letter_head = frappe.get_cached_value("Company", v["company"], "default_letter_head") or frappe.db.get_value(
+		"Letter Head", {"is_default": 1}, "name"
 	)
-	if not doc:
-		frappe.throw(_("Voucher {0} not found.").format(name), frappe.DoesNotExistError)
-	doc["currency"] = frappe.get_cached_value("Company", doc.company, "default_currency")
-	doc["rows"] = _voucher_lines([name]).get(name, [])
-	for row in doc["rows"]:
-		if row["party"]:
-			field = "customer_name" if row["party_type"] == "Customer" else "supplier_name" if row["party_type"] == "Supplier" else None
-			row["party_name"] = (frappe.db.get_value(row["party_type"], row["party"], field) if field else None) or row["party"]
-	return doc
+	head = foot = ""
+	if letter_head:
+		lh = frappe.db.get_value("Letter Head", letter_head, ["content", "footer"], as_dict=True) or {}
+		head, foot = lh.get("content") or "", lh.get("footer") or ""
+	return f'<html><head><meta charset="utf-8"></head><body>{head}{body}{foot}</body></html>'
 
 
 @frappe.whitelist()
-def export_vouchers(filters=None, name=None):
+def voucher_pdf(voucher_type, voucher_no, inline=0):
+	"""PDF of any voucher (opens in the browser PDF viewer, which has its own Print button)."""
+	from frappe.utils.pdf import get_pdf
+
+	html = _voucher_html(voucher_type, voucher_no)
+	options = {"margin-top": "8mm", "margin-bottom": "8mm", "margin-left": "8mm", "margin-right": "8mm"}
+	frappe.response["filename"] = f"{voucher_no}.pdf"
+	frappe.response["filecontent"] = get_pdf(html, options)
+	frappe.response["type"] = "pdf"
+	if cint(inline):
+		frappe.response["display_content_as"] = "inline"
+
+
+@frappe.whitelist()
+def export_vouchers(filters=None, voucher_type=None, voucher_no=None):
 	"""Excel file with the lines of one voucher, or of every voucher in the current search."""
 	from frappe.utils.xlsxutils import make_xlsx
 
-	if name:
-		frappe.has_permission("Journal Entry", "read", doc=name, throw=True)
-		heads = frappe.get_all(
-			"Journal Entry", filters={"name": name}, fields=["name", "posting_date", "docstatus", "user_remark", "company"], limit_page_length=1
-		)
+	if voucher_no:
+		refs = [(voucher_type, voucher_no)]
+		company = frappe.db.get_value(voucher_type, voucher_no, "company")
 	else:
-		heads = _voucher_names(filters, 0, 5000)
-	lines = _voucher_lines([h.name for h in heads])
+		refs = [(r.voucher_type, r.voucher_no) for r in _voucher_list(filters, 0, 3000)]
+		company = (frappe.parse_json(filters) or {}).get("company") or ""
 	status = {0: "Draft", 1: "Submitted", 2: "Cancelled"}
-	company = (heads[0].company if heads else "") if name else (frappe.parse_json(filters) or {}).get("company") or ""
-	data = [[company], [_("Journal Voucher") if name else _("Journal Vouchers")], []]
-	data.append(["Voucher", "Date", "Status", "Account No", "Account", "Party", "Description", "Debit", "Credit"])
-	for h in heads:
-		for l in lines.get(h.name, []):
+	data = [[company], [_("Journal Vouchers") if not voucher_no else _("Journal Voucher")], []]
+	data.append(["Voucher Type", "Voucher", "Date", "Status", "Account No", "Account", "Party", "Description", "Debit", "Credit"])
+	for vt, vn in refs:
+		v = voucher_data(vt, vn)
+		for r in v["rows"]:
 			data.append(
-				[h.name, str(h.posting_date), status.get(h.docstatus, ""), l["account_number"], l["account_name"], l["party"] or "", l["description"] or h.user_remark or "", l["debit"], l["credit"]]
+				[vt, vn, str(v["posting_date"]), status.get(v["docstatus"], ""), r["account_number"], r["account_name"], r["party_name"] or "", r["description"] or v["user_remark"] or "", r["debit"], r["credit"]]
 			)
-	frappe.response["filename"] = f"{name or 'Green_Journal_Vouchers'}.xlsx"
-	frappe.response["filecontent"] = make_xlsx(data, "Vouchers", column_widths=[16, 12, 11, 12, 34, 24, 44, 14, 14]).getvalue()
+	frappe.response["filename"] = f"{voucher_no or 'Green_Journal_Vouchers'}.xlsx"
+	frappe.response["filecontent"] = make_xlsx(data, "Vouchers", column_widths=[16, 20, 12, 11, 12, 34, 24, 44, 14, 14]).getvalue()
 	frappe.response["type"] = "binary"

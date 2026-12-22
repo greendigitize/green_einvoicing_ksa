@@ -61,15 +61,11 @@ frappe.pages["green-journal-voucher"].on_page_load = function (wrapper) {
 
 frappe.pages["green-journal-voucher"].on_page_show = function (wrapper) {
 	const route = frappe.get_route();
-	if (wrapper.green_jv) wrapper.green_jv.route(route[1] ? decodeURIComponent(route[1]) : null);
+	if (wrapper.green_jv) wrapper.green_jv.route(route[2] ? [decodeURIComponent(route[1]), decodeURIComponent(route[2])] : null);
 };
 
-function green_print_url(name) {
-	return `/printview?doctype=Journal%20Entry&name=${encodeURIComponent(name)}&format=Green%20Journal%20Voucher&no_letterhead=0&trigger_print=1`;
-}
-
-function green_pdf_url(name) {
-	return `/api/method/frappe.utils.print_format.download_pdf?doctype=Journal%20Entry&name=${encodeURIComponent(name)}&format=Green%20Journal%20Voucher&no_letterhead=0`;
+function green_pdf_url(type, name, inline) {
+	return `/api/method/green_einvoicing_ksa.api.voucher_pdf?voucher_type=${encodeURIComponent(type)}&voucher_no=${encodeURIComponent(name)}${inline ? "&inline=1" : ""}`;
 }
 
 function green_post(url, args) {
@@ -157,8 +153,8 @@ class GreenJournalVoucher {
 		return f;
 	}
 
-	route(name) {
-		if (name) return this.open(name);
+	route(ref) {
+		if (ref) return this.open(ref[0], ref[1]);
 		this.$view.hide();
 		this.$list.show();
 		this.search(true);
@@ -180,23 +176,23 @@ class GreenJournalVoucher {
 				const $tb = this.$list.find(".gjv-results");
 				const status = { 0: [__("Draft"), "red"], 1: [__("Submitted"), "blue"], 2: [__("Cancelled"), "red"] };
 				res.rows.forEach((v) => {
-					this.names.push(v.name);
+					this.names.push([v.voucher_type, v.voucher_no]);
 					const st = status[v.docstatus] || ["", "gray"];
 					$(`<div class="list-row-container"><div class="level list-row gjv-pick">
 						<div class="level-left">
-							<div class="list-row-col" style="flex:1.3"><a>${frappe.utils.escape_html(v.name)}</a></div>
+							<div class="list-row-col" style="flex:1.3"><a>${frappe.utils.escape_html(v.voucher_no)}</a><div class="text-muted small">${__(v.voucher_type)}</div></div>
 							<div class="list-row-col" style="flex:1">${frappe.datetime.str_to_user(v.posting_date)}</div>
-							<div class="list-row-col ellipsis ar" style="flex:3">${frappe.utils.escape_html(v.user_remark || "")}</div>
-							<div class="list-row-col text-right" style="flex:1.2">${format_number(v.total_debit, null, 2)}</div>
-							<div class="list-row-col text-right" style="flex:1.2">${format_number(v.total_credit, null, 2)}</div>
+							<div class="list-row-col ellipsis ar" style="flex:3">${frappe.utils.escape_html(v.description || "")}</div>
+							<div class="list-row-col text-right" style="flex:1.2">${format_number(v.debit, null, 2)}</div>
+							<div class="list-row-col text-right" style="flex:1.2">${format_number(v.credit, null, 2)}</div>
 							<div class="list-row-col" style="flex:1"><span class="indicator-pill ${st[1]} ellipsis">${st[0]}</span></div>
 						</div>
 						<div class="level-right" style="min-width:90px">
-							<a class="pr" target="_blank" href="${green_print_url(v.name)}">${__("Print")}</a>&nbsp;&nbsp;
-							<a class="pr" target="_blank" href="${green_pdf_url(v.name)}">${__("PDF")}</a>
+							<a class="pr" target="_blank" href="${green_pdf_url(v.voucher_type, v.voucher_no, 1)}">${__("Print")}</a>&nbsp;&nbsp;
+							<a class="pr" target="_blank" href="${green_pdf_url(v.voucher_type, v.voucher_no)}">${__("PDF")}</a>
 						</div></div></div>`)
 						.appendTo($tb)
-						.on("click", () => frappe.set_route("green-journal-voucher", v.name))
+						.on("click", () => frappe.set_route("green-journal-voucher", v.voucher_type, v.voucher_no))
 						.find("a.pr")
 						.on("click", (e) => e.stopPropagation());
 				});
@@ -216,10 +212,10 @@ class GreenJournalVoucher {
 		frappe.new_doc("Journal Entry", { company: this.f.company.get_value() || undefined });
 	}
 
-	open(name) {
+	open(type, name) {
 		frappe.call({
 			method: "green_einvoicing_ksa.api.get_voucher",
-			args: { name },
+			args: { voucher_type: type, voucher_no: name },
 			callback: (r) => r.message && this.render(r.message),
 		});
 	}
@@ -228,7 +224,7 @@ class GreenJournalVoucher {
 		const esc = frappe.utils.escape_html;
 		const sym = v.currency === "SAR" ? "\u20C1" : esc(v.currency || "");
 		const status = { 0: __("Draft"), 1: __("Submitted"), 2: __("Cancelled") }[v.docstatus];
-		const i = this.names.indexOf(v.name);
+		const i = this.names.findIndex((n) => n[0] === v.voucher_type && n[1] === v.name);
 		const rows = v.rows
 			.map(
 				(r) => `<tr>
@@ -245,13 +241,13 @@ class GreenJournalVoucher {
 				<button class="btn btn-default btn-sm b-prev" ${i > 0 ? "" : "disabled"}>${__("Previous")}</button>
 				<button class="btn btn-default btn-sm b-next" ${i >= 0 && i < this.names.length - 1 ? "" : "disabled"}>${__("Next")}</button>
 				<span style="flex:1"></span>
-				<a class="btn btn-primary btn-sm" target="_blank" href="${green_print_url(v.name)}">${__("Print")}</a>
-				<a class="btn btn-default btn-sm" target="_blank" href="${green_pdf_url(v.name)}">${__("PDF")}</a>
+				<a class="btn btn-primary btn-sm" target="_blank" href="${green_pdf_url(v.voucher_type, v.name, 1)}">${__("Print")}</a>
+				<a class="btn btn-default btn-sm" target="_blank" href="${green_pdf_url(v.voucher_type, v.name)}">${__("PDF")}</a>
 				<button class="btn btn-default btn-sm b-xls">${__("Export Excel")}</button>
 				<button class="btn btn-default btn-sm b-open">${__("Open in ERPNext")}</button>
 			</div>
 			<div class="paper">
-				<h3>${__("Journal Voucher")} #${esc(v.name)} <span class="indicator-pill ${v.docstatus === 1 ? "green" : v.docstatus === 2 ? "red" : "orange"}" style="font-size:12px;vertical-align:middle">${status}</span></h3>
+				<h3>${__("Journal Voucher")} #${esc(v.name)} ${v.voucher_type !== "Journal Entry" ? `<small class="text-muted">(${__(v.voucher_type)})</small>` : ""} <span class="indicator-pill ${v.docstatus === 1 ? "green" : v.docstatus === 2 ? "red" : "orange"}" style="font-size:12px;vertical-align:middle">${status}</span></h3>
 				<div class="meta">
 					<div>${__("Date")}: ${frappe.datetime.str_to_user(v.posting_date)}</div>
 					${v.user_remark ? `<div>${__("Description")}: <span class="ar">${esc(v.user_remark)}</span></div>` : ""}
@@ -263,10 +259,10 @@ class GreenJournalVoucher {
 				</tbody></table>
 			</div>`);
 		this.$view.find(".b-back").on("click", () => frappe.set_route("green-journal-voucher"));
-		this.$view.find(".b-prev").on("click", () => frappe.set_route("green-journal-voucher", this.names[i - 1]));
-		this.$view.find(".b-next").on("click", () => frappe.set_route("green-journal-voucher", this.names[i + 1]));
-		this.$view.find(".b-open").on("click", () => frappe.set_route("Form", "Journal Entry", v.name));
-		this.$view.find(".b-xls").on("click", () => green_post("/api/method/green_einvoicing_ksa.api.export_vouchers", { name: v.name }));
+		this.$view.find(".b-prev").on("click", () => frappe.set_route("green-journal-voucher", ...this.names[i - 1]));
+		this.$view.find(".b-next").on("click", () => frappe.set_route("green-journal-voucher", ...this.names[i + 1]));
+		this.$view.find(".b-open").on("click", () => frappe.set_route("Form", v.voucher_type, v.name));
+		this.$view.find(".b-xls").on("click", () => green_post("/api/method/green_einvoicing_ksa.api.export_vouchers", { voucher_type: v.voucher_type, voucher_no: v.name }));
 		this.$list.hide();
 		this.$view.show();
 	}

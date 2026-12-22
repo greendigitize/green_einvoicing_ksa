@@ -3,7 +3,6 @@
 Called from Jinja as green_print_context(doc). No JavaScript and no external
 images are needed to print, which keeps preview and PDF fast.
 """
-import json
 
 import frappe
 from frappe.utils import cstr, flt, formatdate, get_fullname, get_time, strip_html
@@ -11,6 +10,7 @@ from frappe.utils import cstr, flt, formatdate, get_fullname, get_time, strip_ht
 from green_einvoicing_ksa.utils.party_sync import ADDRESS_MAP, find_address
 from green_einvoicing_ksa.utils.arabic_words import amount_in_words
 from green_einvoicing_ksa.utils.qr import qr_data_uri, qr_print_uri
+from green_einvoicing_ksa.utils.item_tax import item_wise
 
 
 def _n(value, precision=2):
@@ -64,13 +64,7 @@ def _item_vat(doc):
 	"""item key (item_code or item_name) -> [rate, vat amount] summed over all tax rows."""
 	result = {}
 	for tax in doc.get("taxes") or []:
-		try:
-			detail = json.loads(tax.item_wise_tax_detail or "{}")
-		except ValueError:
-			detail = {}
-		for key, value in detail.items():
-			if not isinstance(value, (list, tuple)) or len(value) < 2:
-				continue
+		for key, value in item_wise(doc, tax).items():
 			entry = result.setdefault(key, [0, 0])
 			entry[0] = max(entry[0], flt(value[0]))
 			entry[1] += flt(value[1])

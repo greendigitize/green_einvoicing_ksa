@@ -3,9 +3,10 @@
 Kept free of database calls so it can be tested alone; zatca/submission.py gathers the inputs.
 Anything ZATCA would reject because data is missing is reported as a clear message, before submit.
 """
-import json
 import re
 from decimal import Decimal
+
+from green_einvoicing_ksa.utils.item_tax import item_wise
 
 UNIT_CODES = {
 	"Nos": "PCE", "Unit": "PCE", "Unit(s)": "PCE", "Pcs": "PCE", "Piece": "PCE", "Pair": "PR", "Set": "SET",
@@ -41,20 +42,14 @@ def decide_kind(buyer_vat, invoice_types):
 	return "standard"
 
 
-def _vat_by_item(taxes, accounts):
+def _vat_by_item(doc, accounts):
 	"""item key -> (rate, account) using the VAT rows (account type Tax) of the invoice."""
 	result = {}
-	for tax in taxes:
+	for tax in doc.get("taxes") or []:
 		account = accounts.get(tax["account_head"])
 		if not account or not (account.get("account_type") == "Tax" or account.get("green_zatca_tax_category")):
 			continue
-		try:
-			detail = json.loads(tax.get("item_wise_tax_detail") or "{}")
-		except ValueError:
-			detail = {}
-		for key, value in detail.items():
-			if not isinstance(value, (list, tuple)) or len(value) < 2:
-				continue
+		for key, value in item_wise(doc, tax).items():
 			rate = Decimal(str(value[0] or 0))
 			if key not in result or rate > result[key][0]:
 				result[key] = (rate, tax["account_head"])
@@ -107,7 +102,7 @@ def build_data(doc, seller, buyer, accounts, invoice_types, country_codes, icv, 
 	if is_return and not doc.get("return_against"):
 		problems.append("Credit note must reference the original invoice")
 
-	vat_map = _vat_by_item(doc.get("taxes") or [], accounts)
+	vat_map = _vat_by_item(doc, accounts)
 	if not vat_map:
 		problems.append("No VAT row found on the invoice. Select a KSA VAT tax template")
 

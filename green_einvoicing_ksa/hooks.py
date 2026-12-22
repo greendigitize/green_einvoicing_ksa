@@ -64,5 +64,8 @@ doc_events = {
 }
 
 jinja = {
-	"methods": ["green_einvoicing_ksa.utils.print_ctx.green_print_context"],
+	"methods": [
+		"green_einvoicing_ksa.utils.print_ctx.green_print_context",
+		"green_einvoicing_ksa.api.green_voucher",
+	],
 }
