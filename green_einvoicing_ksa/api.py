@@ -368,15 +368,29 @@ def _voucher_html(voucher_type, voucher_no):
 	"""The Debit | Credit layout with the company Letter Head (header and footer)."""
 	v = voucher_data(voucher_type, voucher_no)
 	path = frappe.get_app_path("green_einvoicing_ksa", "templates", "print_formats", "green_journal_voucher.html")
+	fonts = "file://" + frappe.get_app_path("green_einvoicing_ksa", "public", "fonts")
 	with open(path, encoding="utf-8") as fh:
-		body = frappe.render_template(fh.read(), {"doc": v, "green_voucher": lambda d: d})
+		body = frappe.render_template(fh.read(), {"doc": v, "green_voucher": lambda d: d, "font_base": fonts})
 	letter_head = frappe.get_cached_value("Company", v["company"], "default_letter_head") or frappe.db.get_value(
 		"Letter Head", {"is_default": 1}, "name"
 	)
 	head = foot = ""
 	if letter_head:
 		lh = frappe.db.get_value("Letter Head", letter_head, ["content", "footer"], as_dict=True) or {}
-		head, foot = lh.get("content") or "", lh.get("footer") or ""
+		document = frappe.get_doc(voucher_type, voucher_no)
+		# a Letter Head may contain Jinja (company name, address ...): render it with the voucher
+		for key in ("content", "footer"):
+			text = lh.get(key) or ""
+			if text:
+				try:
+					text = frappe.render_template(text, {"doc": document})
+				except Exception:
+					frappe.clear_last_message()
+					text = ""
+			if key == "content":
+				head = text
+			else:
+				foot = text
 	return f'<html><head><meta charset="utf-8"></head><body>{head}{body}{foot}</body></html>'
 
 
