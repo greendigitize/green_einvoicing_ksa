@@ -341,13 +341,15 @@ def export_vouchers(filters=None, name=None):
 	if name:
 		frappe.has_permission("Journal Entry", "read", doc=name, throw=True)
 		heads = frappe.get_all(
-			"Journal Entry", filters={"name": name}, fields=["name", "posting_date", "docstatus", "user_remark"], limit_page_length=1
+			"Journal Entry", filters={"name": name}, fields=["name", "posting_date", "docstatus", "user_remark", "company"], limit_page_length=1
 		)
 	else:
 		heads = _voucher_names(filters, 0, 5000)
 	lines = _voucher_lines([h.name for h in heads])
 	status = {0: "Draft", 1: "Submitted", 2: "Cancelled"}
-	data = [["Voucher", "Date", "Status", "Account No", "Account", "Party", "Description", "Debit", "Credit"]]
+	company = (heads[0].company if heads else "") if name else (frappe.parse_json(filters) or {}).get("company") or ""
+	data = [[company], [_("Journal Voucher") if name else _("Journal Vouchers")], []]
+	data.append(["Voucher", "Date", "Status", "Account No", "Account", "Party", "Description", "Debit", "Credit"])
 	for h in heads:
 		for l in lines.get(h.name, []):
 			data.append(

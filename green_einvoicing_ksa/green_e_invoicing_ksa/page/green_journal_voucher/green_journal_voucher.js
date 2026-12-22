@@ -38,6 +38,18 @@ const GREEN_JV_CSS = `
 	.gjv .ar { unicode-bidi: plaintext; }
 	.gjv .acc { width: 34%; }
 	.gjv .more { margin: 10px 0; }
+	/* native grid look: rounded outline, grey heading row, thin lines (same as Journal Entry > Accounting Entries) */
+	.gjv .gjv-grid { border: 1px solid var(--border-color, #ededed); border-radius: var(--border-radius-md, 8px); overflow: hidden; }
+	.gjv .gjv-grid thead th { border-radius: 0 !important; border-bottom: 1px solid var(--border-color, #ededed); }
+	.gjv .gjv-grid thead th + th, .gjv .gjv-grid tbody td + td { border-left: 1px solid var(--border-color, #ededed); }
+	.gjv .gjv-grid tbody tr:last-child td { border-bottom: 0; }
+	.gjv .gjv-grid tbody td { padding: 6px 8px; }
+	.gjv .gjv-grid td .form-group { margin: 0; }
+	.gjv .gjv-grid .pr { font-size: 12px; }
+	.gjv .section-head { font-size: var(--text-lg, 14px); font-weight: 600; margin: 18px 0 10px; }
+	.gjv .cols { display: flex; gap: 20px; flex-wrap: wrap; }
+	.gjv .cols > div { flex: 1 1 320px; }
+	.gjv .form-section-gap { border-top: 1px solid var(--border-color, #ededed); margin: 16px 0 0; }
 	.gjv .muted { color: var(--text-muted, #888); padding: 16px; text-align: center; }
 `;
 
@@ -55,6 +67,14 @@ frappe.pages["green-journal-voucher"].on_page_show = function (wrapper) {
 	const route = frappe.get_route();
 	if (wrapper.green_jv) wrapper.green_jv.route(route[1] ? decodeURIComponent(route[1]) : null);
 };
+
+function green_print_url(name) {
+	return `/printview?doctype=Journal%20Entry&name=${encodeURIComponent(name)}&format=Green%20Journal%20Voucher&no_letterhead=0&trigger_print=1`;
+}
+
+function green_pdf_url(name) {
+	return `/api/method/frappe.utils.print_format.download_pdf?doctype=Journal%20Entry&name=${encodeURIComponent(name)}&format=Green%20Journal%20Voucher&no_letterhead=0`;
+}
 
 function green_post(url, args) {
 	const form = $(`<form method="POST" action="${url}" target="_blank" style="display:none"></form>`);
@@ -79,10 +99,10 @@ class GreenJournalVoucher {
 				<div class="gjv-list">
 					<div class="gjv-filters"></div>
 					<div class="bar gjv-actions"></div>
-					<table><thead><tr>
+					<div class="gjv-grid"><table><thead><tr>
 						<th>${__("Voucher")}</th><th>${__("Date")}</th><th>${__("Description")}</th>
-						<th class="amt">${__("Debit")}</th><th class="amt">${__("Credit")}</th><th>${__("Status")}</th>
-					</tr></thead><tbody class="gjv-results"></tbody></table>
+						<th class="amt">${__("Debit")}</th><th class="amt">${__("Credit")}</th><th>${__("Status")}</th><th style="width:90px"></th>
+					</tr></thead><tbody class="gjv-results"></tbody></table></div>
 					<div class="more"></div>
 				</div>
 				<div class="gjv-view" style="display:none"></div>
@@ -138,6 +158,8 @@ class GreenJournalVoucher {
 		this.$view.hide();
 		this.$new.hide();
 		this.$list.show();
+		this.clear_actions();
+		this.search(true);
 	}
 
 	search(reset) {
@@ -146,10 +168,12 @@ class GreenJournalVoucher {
 			this.names = [];
 			this.$list.find(".gjv-results").empty();
 		}
+		const request = (this.request = (this.request || 0) + 1);
 		frappe.call({
 			method: "green_einvoicing_ksa.api.search_vouchers",
 			args: { filters: this.filters(), start: this.start, page_length: 50 },
 			callback: (r) => {
+				if (request !== this.request) return; // a newer search is running
 				const res = r.message || { rows: [], more: false };
 				const $tb = this.$list.find(".gjv-results");
 				const status = { 0: __("Draft"), 1: __("Submitted"), 2: __("Cancelled") };
@@ -161,12 +185,16 @@ class GreenJournalVoucher {
 						<td class="ar">${frappe.utils.escape_html(v.user_remark || "")}</td>
 						<td class="amt">${format_number(v.total_debit, null, 2)}</td>
 						<td class="amt">${format_number(v.total_credit, null, 2)}</td>
-						<td>${status[v.docstatus] || ""}</td></tr>`)
+						<td>${status[v.docstatus] || ""}</td>
+						<td class="amt"><a class="pr" target="_blank" href="${green_print_url(v.name)}">${__("Print")}</a> &nbsp;
+							<a class="pr" target="_blank" href="${green_pdf_url(v.name)}">${__("PDF")}</a></td></tr>`)
 						.appendTo($tb)
-						.on("click", () => frappe.set_route("green-journal-voucher", v.name));
+						.on("click", () => frappe.set_route("green-journal-voucher", v.name))
+						.find("a.pr")
+						.on("click", (e) => e.stopPropagation());
 				});
 				this.start += res.rows.length;
-				if (!this.names.length) $tb.html(`<tr><td colspan="6" class="muted">${__("No vouchers found")}</td></tr>`);
+				if (!this.names.length) $tb.html(`<tr><td colspan="7" class="muted">${__("No vouchers found")}</td></tr>`);
 				const $more = this.$list.find(".more").empty();
 				if (res.more) $(`<button class="btn btn-default btn-sm">${__("Load more")}</button>`).appendTo($more).on("click", () => this.search(false));
 			},
@@ -177,19 +205,25 @@ class GreenJournalVoucher {
 		green_post("/api/method/green_einvoicing_ksa.api.export_vouchers", { filters: JSON.stringify(this.filters()) });
 	}
 
+	clear_actions() {
+		this.page.clear_primary_action && this.page.clear_primary_action();
+		this.page.clear_secondary_action && this.page.clear_secondary_action();
+	}
+
 	show_new() {
 		this.$list.hide();
 		this.$view.hide();
 		this.$new.show();
 		const $back = $(`<div class="bar"><button class="btn btn-default btn-sm">&larr; ${__("Back")}</button></div>`);
 		this.$new.empty().append($back);
-		$back.find("button").on("click", () => this.route(null));
+		$back.find("button").on("click", () => frappe.set_route("green-journal-voucher"));
 		const $body = $("<div></div>").appendTo(this.$new);
-		new GreenVoucherEntry($body, (res) => {
-			this.$new.hide();
+		const entry = new GreenVoucherEntry($body, (res) => {
+			this.clear_actions();
 			frappe.set_route("green-journal-voucher", res.name);
-			this.search(true);
 		});
+		this.page.set_primary_action(__("Submit"), () => entry.save(1));
+		this.page.set_secondary_action(__("Save as Draft"), () => entry.save(0));
 	}
 
 	open(name) {
@@ -215,15 +249,14 @@ class GreenJournalVoucher {
 				<td class="amt">${r.credit ? format_number(r.credit, null, 2) : ""}</td></tr>`
 			)
 			.join("");
-		const q = (f) => `/printview?doctype=Journal%20Entry&name=${encodeURIComponent(v.name)}&format=Green%20Journal%20Voucher&no_letterhead=1${f}`;
 		this.$view.html(`
 			<div class="bar">
 				<button class="btn btn-default btn-sm b-back">&larr; ${__("Back")}</button>
 				<button class="btn btn-default btn-sm b-prev" ${i > 0 ? "" : "disabled"}>${__("Previous")}</button>
 				<button class="btn btn-default btn-sm b-next" ${i >= 0 && i < this.names.length - 1 ? "" : "disabled"}>${__("Next")}</button>
 				<span style="flex:1"></span>
-				<a class="btn btn-primary btn-sm" target="_blank" href="${q("&trigger_print=1")}">${__("Print")}</a>
-				<a class="btn btn-default btn-sm" target="_blank" href="/api/method/frappe.utils.print_format.download_pdf?doctype=Journal%20Entry&name=${encodeURIComponent(v.name)}&format=Green%20Journal%20Voucher&no_letterhead=1">${__("PDF")}</a>
+				<a class="btn btn-primary btn-sm" target="_blank" href="${green_print_url(v.name)}">${__("Print")}</a>
+				<a class="btn btn-default btn-sm" target="_blank" href="${green_pdf_url(v.name)}">${__("PDF")}</a>
 				<button class="btn btn-default btn-sm b-xls">${__("Export Excel")}</button>
 				<button class="btn btn-default btn-sm b-open">${__("Open in ERPNext")}</button>
 			</div>
@@ -261,37 +294,42 @@ class GreenVoucherEntry {
 	build() {
 		const $main = $(this.parent).empty();
 		$main.html(`
-			<div class="gjv">
-				<div class="last" style="display:none"></div>
-				<div class="gjv-head">
+			<div class="gjv" style="max-width:none">
+				<div class="cols">
 					<div class="f-company"></div>
 					<div class="f-date"></div>
 				</div>
-				<div class="f-desc"></div>
-				<table>
+				<div class="form-section-gap"></div>
+				<div class="section-head">${__("Accounting Entries")}</div>
+				<div class="gjv-grid"><table>
 					<thead><tr>
 						<th style="width:34%">${__("Account")}</th>
 						<th>${__("Description")}</th>
-						<th class="amt" style="width:130px">${__("Debit")}</th>
-						<th class="amt" style="width:130px">${__("Credit")}</th>
-						<th style="width:28px"></th>
+						<th class="amt" style="width:140px">${__("Debit")}</th>
+						<th class="amt" style="width:140px">${__("Credit")}</th>
+						<th style="width:34px"></th>
 					</tr></thead>
 					<tbody class="gjv-rows"></tbody>
-					<tfoot><tr class="tot">
-						<td colspan="2"><a class="add-row">+ ${__("Add Row")}</a> <span class="diff" style="float:right"></span></td>
-						<td class="amt t-debit">0.00</td><td class="amt t-credit">0.00</td><td></td>
-					</tr></tfoot>
-				</table>
-				<div class="actions"></div>
+				</table></div>
+				<div style="margin:10px 0 4px"><button class="btn btn-default btn-sm add-row">${__("Add Row")}</button>
+					<span class="diff" style="margin-left:12px"></span></div>
+				<div class="cols" style="margin-top:12px">
+					<div class="f-tdebit"></div>
+					<div class="f-tcredit"></div>
+				</div>
+				<div class="form-section-gap"></div>
+				<div class="f-desc" style="margin-top:12px"></div>
 			</div>
 		`);
 		this.$root = $main.find(".gjv");
 
-		const mk = (sel, df) =>
-			frappe.ui.form.make_control({ df, parent: this.$root.find(sel), render_input: true });
+		const mk = (sel, df) => frappe.ui.form.make_control({ df, parent: this.$root.find(sel), render_input: true });
 		this.company = mk(".f-company", { fieldtype: "Link", options: "Company", label: __("Company"), fieldname: "company", reqd: 1 });
-		this.date = mk(".f-date", { fieldtype: "Date", label: __("Date"), fieldname: "posting_date", reqd: 1 });
-		this.desc = mk(".f-desc", { fieldtype: "Small Text", label: __("Description"), fieldname: "description" });
+		this.date = mk(".f-date", { fieldtype: "Date", label: __("Posting Date"), fieldname: "posting_date", reqd: 1 });
+		this.tdebit = mk(".f-tdebit", { fieldtype: "Currency", label: __("Total Debit"), fieldname: "total_debit", read_only: 1 });
+		this.tcredit = mk(".f-tcredit", { fieldtype: "Currency", label: __("Total Credit"), fieldname: "total_credit", read_only: 1 });
+		this.desc = mk(".f-desc", { fieldtype: "Small Text", label: __("Remark"), fieldname: "description" });
+		this.desc.$input && this.desc.$input.css("height", "80px");
 		this.company.set_value(frappe.defaults.get_user_default("Company") || "");
 		this.date.set_value(frappe.datetime.get_today());
 
@@ -299,11 +337,6 @@ class GreenVoucherEntry {
 		this.$root.find(".add-row").on("click", () => this.add_row(true));
 		this.add_row();
 		this.add_row();
-
-		const $a = this.$root.find(".actions");
-		$(`<button class="btn btn-primary btn-sm">${__("Submit")}</button>`).appendTo($a).on("click", () => this.save(1));
-		$(`<button class="btn btn-default btn-sm">${__("Save as Draft")}</button>`).appendTo($a).on("click", () => this.save(0));
-
 	}
 
 	add_row(balance) {
@@ -396,8 +429,8 @@ class GreenVoucherEntry {
 	refresh_totals() {
 		const t = this.totals();
 		const diff = flt(t.debit - t.credit, 2);
-		this.$root.find(".t-debit").text(format_number(t.debit, null, 2));
-		this.$root.find(".t-credit").text(format_number(t.credit, null, 2));
+		this.tdebit.set_value(t.debit);
+		this.tcredit.set_value(t.credit);
 		this.$root.find(".diff").html(
 			diff === 0
 				? `<span class="diff-ok">${__("Balanced")}</span>`
@@ -425,13 +458,9 @@ class GreenVoucherEntry {
 			freeze: true,
 			callback: (r) => {
 				if (!r.message) return;
-				this.done(r.message);
+				frappe.show_alert({ message: __("Voucher {0} saved.", [r.message.name]), indicator: "green" });
+				this.on_done && this.on_done(r.message);
 			},
 		});
-	}
-
-	done(res) {
-		frappe.show_alert({ message: __("Voucher {0} saved.", [res.name]), indicator: "green" });
-		this.on_done && this.on_done(res);
 	}
 }
