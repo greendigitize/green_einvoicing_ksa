@@ -66,7 +66,7 @@ def validate(doc, method=None):
 	if active:
 		for fieldname, pattern, message in FORMATS:
 			if fieldname in changed and doc.get(fieldname) and not re.match(pattern, doc.get(fieldname)):
-				frappe.throw(message, title=_("Green Compliance"))
+				frappe.throw(message, title=_("Green ZATCA Compliance"))
 
 	missing = [label for fieldname, label in REQUIRED_FOR_ONBOARDING if not doc.get(fieldname)]
 	doc.green_missing_info = ", ".join(missing) if active else ""

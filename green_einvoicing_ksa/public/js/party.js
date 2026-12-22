@@ -1,5 +1,5 @@
 // Green E-Invoicing KSA - Customer and Supplier forms
-// The Green Compliance tab is a second window onto native Tax ID / Address data.
+// The Green ZATCA Compliance tab is a second window onto native Tax ID / Address data.
 
 ["Customer", "Supplier"].forEach((doctype) => {
 	frappe.ui.form.on(doctype, {

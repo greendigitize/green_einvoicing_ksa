@@ -1,5 +1,5 @@
 // Green E-Invoicing KSA - Company form
-// The Green Compliance tab is a second window onto native Company / Address data.
+// The Green ZATCA Compliance tab is a second window onto native Company / Address data.
 // Phase 1 runs automatically for Saudi Arabia companies; Phase 2 starts from the dropdown.
 
 const GREEN_PHASE1_FIELDS = [
@@ -21,16 +21,20 @@ frappe.ui.form.on("Company", {
 	refresh(frm) {
 		green_load_address(frm);
 		green_banner(frm);
+		// The ZATCA tab belongs to Saudi companies only, so it never mixes with another country's Green tab.
+		frm.toggle_display("green_compliance_tab", green_is_active(frm));
+		if (!green_is_active(frm)) return;
 		if (frm.is_new()) return;
 		if (!(frm.perm && frm.perm[0] && frm.perm[0].write)) return;
 
-		const group = __("Green Compliance");
+		const group = __("Green ZATCA");
 		frm.add_custom_button(__("Phase 2 Onboarding"), () => green_onboarding(frm), group);
 		frm.add_custom_button(__("Status"), () => green_status(frm), group);
 		frm.add_custom_button(__("Reset"), () => green_reset(frm), group);
 	},
 
 	country(frm) {
+		frm.toggle_display("green_compliance_tab", green_is_active(frm));
 		green_banner(frm);
 	},
 
@@ -62,7 +66,7 @@ function green_missing(frm, extra_fields) {
 	return missing;
 }
 
-// Top of the Green Compliance tab: one-line status. (The Arabic marquee lives on the Home page, see green_home.js.)
+// Top of the Green ZATCA Compliance tab: one-line status. (The Arabic marquee lives on the Home page, see green_home.js.)
 // Everything lives inside the tab, so the other (native) tabs of the Company form stay untouched.
 function green_tab_wrapper(frm) {
 	const tab = (frm.layout.tabs || []).find((t) => t.df && t.df.fieldname === "green_compliance_tab");
@@ -108,7 +112,7 @@ function green_status_line(frm) {
 	const missing = green_missing(frm, GREEN_PHASE1_FIELDS);
 	if (missing.length) {
 		return {
-			text: __("ZATCA Phase 1: information missing - {0}. Invoices cannot be submitted until completed (Green Compliance tab).", [missing.join(", ")]),
+			text: __("ZATCA Phase 1: information missing - {0}. Invoices cannot be submitted until completed (Green ZATCA Compliance tab).", [missing.join(", ")]),
 			bg: "#fdecec",
 			color: "#a12020",
 		};
@@ -206,7 +210,7 @@ function green_onboarding(frm) {
 		message:
 			html +
 			(missing.length
-				? `<p style='margin-top:12px'>${__("Complete step 1 in the Green Compliance tab, then check again.")}</p>`
+				? `<p style='margin-top:12px'>${__("Complete step 1 in the Green ZATCA Compliance tab, then check again.")}</p>`
 				: `<p style='margin-top:12px'>${__("Onboarding is complete for this company.")}</p>`),
 		indicator: missing.length ? "red" : "green",
 	});
@@ -327,7 +331,7 @@ function green_status(frm) {
 	const row = (label, value) =>
 		`<tr><td style="padding:4px 12px 4px 0"><b>${__(label)}</b></td><td>${frappe.utils.escape_html(value || "-")}</td></tr>`;
 	frappe.msgprint({
-		title: __("Green Compliance Status"),
+		title: __("Green ZATCA Status"),
 		message:
 			"<table>" +
 			row("ZATCA Covered", green_is_active(frm) ? __("Yes") : __("No")) +

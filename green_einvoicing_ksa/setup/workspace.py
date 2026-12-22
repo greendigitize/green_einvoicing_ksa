@@ -1,11 +1,23 @@
-"""Add the two Green reports to the native Accounting workspace (Taxes card).
+"""Add the "Green ZATCA Master" card to the native Accounting workspace.
 
-Best effort only: the reports are always reachable from the Report list and the
-awesome bar, so a failure here is harmless. Existing links are never changed.
+The card holds ZATCA Status, ZATCA VAT Summary and Journal Voucher (native Journal Entry).
+It is built only from the standard Workspace links table, the same on v15 and v16, so a different
+desk URL (/app/accounting or /desk/accounting) or a newer menu style does not matter.
+Best effort: the reports are always reachable from the Report list and the awesome bar, so a
+failure here is harmless. Native cards are never changed (the old Green links that earlier
+versions put in the Taxes card are moved into the new card).
 """
+import json
+
 import frappe
 
+CARD = "Green ZATCA Master"
 REPORTS = ("Green VAT Summary", "Green ZATCA Status")
+LINKS = (
+	{"label": "ZATCA Status", "link_type": "Report", "link_to": "Green ZATCA Status", "is_query_report": 1},
+	{"label": "ZATCA VAT Summary", "link_type": "Report", "link_to": "Green VAT Summary", "is_query_report": 1},
+	{"label": "Journal Voucher", "link_type": "DocType", "link_to": "Journal Entry", "is_query_report": 0},
+)
 
 
 def ensure_workspace_links():
@@ -13,49 +25,45 @@ def ensure_workspace_links():
 		return
 
 	ws = frappe.get_doc("Workspace", "Accounting")
-	existing = {row.link_to for row in ws.get("links") or []}
-	missing = [r for r in REPORTS if r not in existing]
-	if not missing:
-		return
 
-	links = list(ws.get("links") or [])
-	card_idx = None
-	for i, row in enumerate(links):
-		if row.type == "Card Break" and "tax" in (row.label or "").lower():
-			card_idx = i
-			break
-	if card_idx is None:
-		return
+	# 1. drop our own earlier links (old Taxes-card entries and a previous copy of the card)
+	kept, in_ours, card_row = [], False, None
+	for row in ws.get("links") or []:
+		if row.type == "Card Break":
+			in_ours = row.label == CARD
+			card_row = row
+			if in_ours:
+				continue
+		elif in_ours or (row.link_to in REPORTS and row.link_type == "Report"):
+			if not in_ours and card_row is not None:
+				card_row.link_count = max((card_row.link_count or 1) - 1, 0)
+			continue
+		kept.append(row)
+	ws.set("links", kept)
 
-	end = card_idx + 1
-	while end < len(links) and links[end].type != "Card Break":
-		end += 1
-
-	new_rows = []
-	for report in missing:
-		row = ws.append(
-			"links",
-			{
-				"type": "Link",
-				"label": report,
-				"link_type": "Report",
-				"link_to": report,
-				"is_query_report": 1,
-				"onboard": 0,
-				"hidden": 0,
-			},
-		)
-		new_rows.append(row)
-
-	for row in new_rows:
-		ws.links.remove(row)
-	for offset, row in enumerate(new_rows):
-		ws.links.insert(end + offset, row)
+	# 2. add the card
+	ws.append("links", {"type": "Card Break", "label": CARD, "hidden": 0, "link_count": len(LINKS)})
+	for link in LINKS:
+		ws.append("links", {"type": "Link", "hidden": 0, "onboard": 0, **link})
 	for idx, row in enumerate(ws.links, start=1):
 		row.idx = idx
 
-	card = ws.links[card_idx]
-	card.link_count = (card.link_count or 0) + len(new_rows)
+	# 3. show the card on the workspace page (the page layout is a list of blocks in `content`)
+	try:
+		blocks = json.loads(ws.content or "[]")
+	except Exception:
+		blocks = None
+	if isinstance(blocks, list):
+		has = any(b.get("type") == "card" and (b.get("data") or {}).get("card_name") == CARD for b in blocks)
+		if not has:
+			blocks.append(
+				{
+					"id": frappe.generate_hash(length=10),
+					"type": "card",
+					"data": {"card_name": CARD, "col": 4},
+				}
+			)
+			ws.content = json.dumps(blocks)
 
 	ws.flags.ignore_permissions = True
 	ws.save()

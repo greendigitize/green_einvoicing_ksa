@@ -94,7 +94,7 @@ def before_submit(doc, method=None):
 	if missing:
 		frappe.throw(
 			_("ZATCA information is missing for company {0}:<br><b>{1}</b><br><br>"
-			  "Please complete it in the <b>Green Compliance</b> tab of the company, then submit again.").format(
+			  "Please complete it in the <b>Green ZATCA Compliance</b> tab of the company, then submit again.").format(
 				get_link_to_form("Company", doc.company), ", ".join(_(m) for m in missing)
 			),
 			title=_("Company Information Incomplete"),

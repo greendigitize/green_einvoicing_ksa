@@ -30,13 +30,19 @@ def _address_block():
 
 def _company_fields():
 	return [
-		{"fieldname": "green_compliance_tab", "label": "Green Compliance", "fieldtype": "Tab Break"},
+		{
+			"fieldname": "green_compliance_tab",
+			"label": "Green ZATCA Compliance",
+			"fieldtype": "Tab Break",
+			"depends_on": 'eval:doc.country=="Saudi Arabia"||doc.green_zatca_enabled',
+		},
 		{"fieldname": "green_taxpayer_section", "label": "Taxpayer Info", "fieldtype": "Section Break"},
 		{
 			"fieldname": "green_zatca_enabled",
 			"label": "Enable ZATCA for a non-KSA company (testing only)",
 			"fieldtype": "Check",
 			"default": "0",
+			"hidden": 1,
 			"depends_on": 'eval:doc.country!="Saudi Arabia"',
 			"description": "Not needed for Saudi Arabia: Phase 1 runs automatically when the company country is Saudi Arabia.",
 		},
@@ -146,7 +152,7 @@ def _party_fields(customer=False):
 		else []
 	)
 	return [
-		{"fieldname": "green_compliance_tab", "label": "Green Compliance", "fieldtype": "Tab Break"},
+		{"fieldname": "green_compliance_tab", "label": "Green ZATCA Compliance", "fieldtype": "Tab Break"},
 	] + help_text + [
 		{"fieldname": "green_tax_section", "label": "Tax Identity", "fieldtype": "Section Break"},
 		{

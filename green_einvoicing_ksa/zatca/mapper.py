@@ -97,7 +97,7 @@ def build_data(doc, seller, buyer, accounts, invoice_types, country_codes, icv, 
 		if missing:
 			problems.append(
 				f"Customer {buyer.get('name') or ''} is a {ctype}, so a Standard (B2B) invoice is issued. "
-				f"Fill in Customer > Green Compliance: {', '.join(missing)}"
+				f"Fill in Customer > Green ZATCA Compliance: {', '.join(missing)}"
 			)
 		if buyer.get("vat") and not re.match(r"^3\d{13}3$", buyer["vat"]):
 			problems.append(f"Customer {buyer.get('name') or ''}: VAT number must be 15 digits, starting and ending with 3")

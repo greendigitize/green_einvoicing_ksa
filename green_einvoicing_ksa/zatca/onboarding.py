@@ -103,7 +103,7 @@ def start_compliance_csid(company, environment, otp, branch, egs_name, industry,
 	doc.save(ignore_permissions=True)
 	doc.add_comment(
 		"Info",
-		_("Green Compliance: Compliance CSID issued by ZATCA ({0}). Request ID {1}.").format(
+		_("Green ZATCA: Compliance CSID issued by ZATCA ({0}). Request ID {1}.").format(
 			environment, doc.green_compliance_request_id
 		),
 	)
@@ -175,7 +175,7 @@ def complete_onboarding(company):
 	)
 	doc.green_onboarding_status = "Onboarded"
 	doc.save(ignore_permissions=True)
-	doc.add_comment("Info", _("Green Compliance: Production CSID issued by ZATCA ({0}).").format(environment))
+	doc.add_comment("Info", _("Green ZATCA: Production CSID issued by ZATCA ({0}).").format(environment))
 	return {"passed": True, "onboarded": True, "results": results}
 
 
@@ -189,7 +189,7 @@ def reset(company):
 	doc.green_icv = 0
 	doc.green_onboarding_status = "Not Started"  # validate() recalculates status and phase
 	doc.save(ignore_permissions=True)
-	doc.add_comment("Info", _("Green Compliance: Phase 2 onboarding was reset. Company is back on Phase 1."))
+	doc.add_comment("Info", _("Green ZATCA: Phase 2 onboarding was reset. Company is back on Phase 1."))
 
 
 def cstr_(value):
