@@ -1,5 +1,6 @@
 import frappe
 from frappe import _
+from frappe.utils import cint, flt
 
 from green_einvoicing_ksa.utils.party_sync import address_values
 
@@ -150,8 +151,6 @@ def update_issued_invoice(doctype, name, sales_person=None, warehouse=None):
 @frappe.whitelist()
 def create_voucher(company, posting_date, description=None, lines=None, submit=0):
 	"""Green Journal Voucher page: save a plain Account / Debit / Credit voucher as a native Journal Entry."""
-	from frappe.utils import cint, flt
-
 	frappe.has_permission("Journal Entry", "create", throw=True)
 	if not (company and posting_date):
 		frappe.throw(_("Company and Date are required."))
@@ -219,3 +218,141 @@ def create_voucher(company, posting_date, description=None, lines=None, submit=0
 	if cint(submit):
 		doc.submit()
 	return {"name": doc.name, "docstatus": doc.docstatus}
+
+
+# ---------------------------------------------------------------- Green Journal Voucher (search / view / export)
+_STATUS = {"active": [0, 1], "submitted": [1], "draft": [0], "cancelled": [2], "all": [0, 1, 2]}
+
+
+def _voucher_names(filters, start=0, limit=50):
+	"""Names of native Journal Entries that match the search box values, newest first (permissions apply)."""
+	f = frappe.parse_json(filters) or {}
+	conds = [["Journal Entry", "docstatus", "in", _STATUS.get(f.get("status") or "active", [0, 1])]]
+	if f.get("company"):
+		conds.append(["Journal Entry", "company", "=", f["company"]])
+	if f.get("from_date"):
+		conds.append(["Journal Entry", "posting_date", ">=", f["from_date"]])
+	if f.get("to_date"):
+		conds.append(["Journal Entry", "posting_date", "<=", f["to_date"]])
+	if f.get("account"):
+		parents = frappe.get_all("Journal Entry Account", filters={"account": f["account"]}, pluck="parent", limit_page_length=0)
+		conds.append(["Journal Entry", "name", "in", list(set(parents)) or ["-"]])
+	if f.get("party"):
+		parents = frappe.get_all("Journal Entry Account", filters={"party": f["party"]}, pluck="parent", limit_page_length=0)
+		conds.append(["Journal Entry", "name", "in", list(set(parents)) or ["-"]])
+
+	or_conds = []
+	text = (f.get("text") or "").strip()
+	if text:
+		like = f"%{text}%"
+		or_conds += [["Journal Entry", "name", "like", like], ["Journal Entry", "user_remark", "like", like], ["Journal Entry", "cheque_no", "like", like]]
+		child = frappe.get_all(
+			"Journal Entry Account",
+			or_filters=[["user_remark", "like", like], ["party", "like", like], ["reference_name", "like", like]],
+			pluck="parent",
+			limit_page_length=2000,
+		)
+		if child:
+			or_conds.append(["Journal Entry", "name", "in", list(set(child))])
+		try:
+			or_conds.append(["Journal Entry", "total_debit", "=", float(text.replace(",", ""))])
+		except ValueError:
+			pass
+
+	return frappe.get_list(
+		"Journal Entry",
+		filters=conds,
+		or_filters=or_conds or None,
+		fields=["name", "posting_date", "user_remark", "total_debit", "total_credit", "docstatus", "company", "cheque_no", "voucher_type"],
+		order_by="posting_date desc, creation desc",
+		start=cint(start),
+		page_length=cint(limit),
+	)
+
+
+@frappe.whitelist()
+def search_vouchers(filters=None, start=0, page_length=50):
+	"""Green Journal Voucher: list of vouchers, from any source (native form, import, Green page)."""
+	page_length = cint(page_length) or 50
+	rows = _voucher_names(filters, start, page_length + 1)
+	return {"rows": rows[:page_length], "more": len(rows) > page_length}
+
+
+def _voucher_lines(names):
+	if not names:
+		return {}
+	lines = frappe.get_all(
+		"Journal Entry Account",
+		filters={"parent": ["in", names]},
+		fields=["parent", "idx", "account", "party_type", "party", "user_remark", "debit_in_account_currency", "credit_in_account_currency"],
+		order_by="parent, idx",
+		limit_page_length=0,
+	)
+	accounts = {
+		a.name: a
+		for a in frappe.get_all(
+			"Account", filters={"name": ["in", list({l.account for l in lines})]}, fields=["name", "account_number", "account_name"], limit_page_length=0
+		)
+	}
+	by_voucher = {}
+	for l in lines:
+		acc = accounts.get(l.account)
+		by_voucher.setdefault(l.parent, []).append(
+			{
+				"account": l.account,
+				"account_number": (acc.account_number if acc else "") or "",
+				"account_name": (acc.account_name if acc else l.account),
+				"party_type": l.party_type,
+				"party": l.party,
+				"description": l.user_remark or "",
+				"debit": flt(l.debit_in_account_currency),
+				"credit": flt(l.credit_in_account_currency),
+			}
+		)
+	return by_voucher
+
+
+@frappe.whitelist()
+def get_voucher(name):
+	"""One voucher in the simple Account | Description | Debit | Credit form."""
+	frappe.has_permission("Journal Entry", "read", doc=name, throw=True)
+	doc = frappe.db.get_value(
+		"Journal Entry",
+		name,
+		["name", "posting_date", "company", "user_remark", "cheque_no", "voucher_type", "total_debit", "total_credit", "docstatus", "owner"],
+		as_dict=True,
+	)
+	if not doc:
+		frappe.throw(_("Voucher {0} not found.").format(name), frappe.DoesNotExistError)
+	doc["currency"] = frappe.get_cached_value("Company", doc.company, "default_currency")
+	doc["rows"] = _voucher_lines([name]).get(name, [])
+	for row in doc["rows"]:
+		if row["party"]:
+			field = "customer_name" if row["party_type"] == "Customer" else "supplier_name" if row["party_type"] == "Supplier" else None
+			row["party_name"] = (frappe.db.get_value(row["party_type"], row["party"], field) if field else None) or row["party"]
+	return doc
+
+
+@frappe.whitelist()
+def export_vouchers(filters=None, name=None):
+	"""Excel file with the lines of one voucher, or of every voucher in the current search."""
+	from frappe.utils.xlsxutils import make_xlsx
+
+	if name:
+		frappe.has_permission("Journal Entry", "read", doc=name, throw=True)
+		heads = frappe.get_all(
+			"Journal Entry", filters={"name": name}, fields=["name", "posting_date", "docstatus", "user_remark"], limit_page_length=1
+		)
+	else:
+		heads = _voucher_names(filters, 0, 5000)
+	lines = _voucher_lines([h.name for h in heads])
+	status = {0: "Draft", 1: "Submitted", 2: "Cancelled"}
+	data = [["Voucher", "Date", "Status", "Account No", "Account", "Party", "Description", "Debit", "Credit"]]
+	for h in heads:
+		for l in lines.get(h.name, []):
+			data.append(
+				[h.name, str(h.posting_date), status.get(h.docstatus, ""), l["account_number"], l["account_name"], l["party"] or "", l["description"] or h.user_remark or "", l["debit"], l["credit"]]
+			)
+	frappe.response["filename"] = f"{name or 'Green_Journal_Vouchers'}.xlsx"
+	frappe.response["filecontent"] = make_xlsx(data, "Vouchers", column_widths=[16, 12, 11, 12, 34, 24, 44, 14, 14]).getvalue()
+	frappe.response["type"] = "binary"

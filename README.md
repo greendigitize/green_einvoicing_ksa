@@ -43,6 +43,10 @@ Green E-Invoicing KSA adds Saudi ZATCA e-invoicing to ERPNext without changing t
 - 80 mm thermal receipt for POS.
 - Saudi Riyal symbol ⃁ and Arabic fonts included, nothing to install.
 
+**Green Journal Voucher**
+- Search any voucher (from the native form, an import or the Green page) by date, account, party, text or amount, and view it in a simple Account | Description | Debit | Credit layout.
+- Print, PDF and Excel export, one voucher or the whole search.
+
 **Ready for Saudi businesses**
 - Saudi VAT 15% tax templates and the SAR currency are prepared automatically.
 - Reports: **Green VAT Summary** and **Green ZATCA Status**.
