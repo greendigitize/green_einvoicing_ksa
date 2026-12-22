@@ -38,19 +38,15 @@ const GREEN_JV_CSS = `
 	.gjv .ar { unicode-bidi: plaintext; }
 	.gjv .acc { width: 34%; }
 	.gjv .more { margin: 10px 0; }
-	/* native grid look: rounded outline, grey heading row, thin lines (same as Journal Entry > Accounting Entries) */
-	.gjv .gjv-grid { border: 1px solid var(--border-color, #ededed); border-radius: var(--border-radius-md, 8px); overflow: hidden; }
-	.gjv .gjv-grid thead th { border-radius: 0 !important; border-bottom: 1px solid var(--border-color, #ededed); }
-	.gjv .gjv-grid thead th + th, .gjv .gjv-grid tbody td + td { border-left: 1px solid var(--border-color, #ededed); }
-	.gjv .gjv-grid tbody tr:last-child td { border-bottom: 0; }
-	.gjv .gjv-grid tbody td { padding: 6px 8px; }
-	.gjv .gjv-grid td .form-group { margin: 0; }
-	.gjv .gjv-grid .pr { font-size: 12px; }
-	.gjv .section-head { font-size: var(--text-lg, 14px); font-weight: 600; margin: 18px 0 10px; }
-	.gjv .cols { display: flex; gap: 20px; flex-wrap: wrap; }
-	.gjv .cols > div { flex: 1 1 320px; }
-	.gjv .form-section-gap { border-top: 1px solid var(--border-color, #ededed); margin: 16px 0 0; }
-	.gjv .muted { color: var(--text-muted, #888); padding: 16px; text-align: center; }
+	/* the list uses ERPNext's own list-view classes; this only keeps the spacing right inside a page */
+	.gjv .gjv-native .list-row-head { background: var(--bg-light-gray, #f3f3f3); border-radius: var(--border-radius-md, 8px); }
+	.gjv .gjv-native .list-row { padding: 10px 16px; border-bottom: 1px solid var(--border-color, #ededed); align-items: center; }
+	.gjv .gjv-native .list-row-head { border-bottom: 0; }
+	.gjv .gjv-native .gjv-pick { cursor: pointer; }
+	.gjv .gjv-native .gjv-pick:hover { background: var(--bg-light-gray, #f3f3f3); }
+	.gjv .gjv-native .list-row-col { padding-right: 8px; min-width: 0; }
+	.gjv .gjv-native .pr { font-size: 12px; }
+	.gjv .gjv-native .muted { padding: 24px; text-align: center; color: var(--text-muted, #888); }
 `;
 
 frappe.pages["green-journal-voucher"].on_page_load = function (wrapper) {
@@ -99,19 +95,27 @@ class GreenJournalVoucher {
 				<div class="gjv-list">
 					<div class="gjv-filters"></div>
 					<div class="bar gjv-actions"></div>
-					<div class="gjv-grid"><table><thead><tr>
-						<th>${__("Voucher")}</th><th>${__("Date")}</th><th>${__("Description")}</th>
-						<th class="amt">${__("Debit")}</th><th class="amt">${__("Credit")}</th><th>${__("Status")}</th><th style="width:90px"></th>
-					</tr></thead><tbody class="gjv-results"></tbody></table></div>
+					<div class="frappe-list gjv-native"><div class="result">
+						<header class="level list-row list-row-head text-muted">
+							<div class="level-left">
+								<div class="list-row-col" style="flex:1.3">${__("Voucher")}</div>
+								<div class="list-row-col" style="flex:1">${__("Date")}</div>
+								<div class="list-row-col" style="flex:3">${__("Description")}</div>
+								<div class="list-row-col text-right" style="flex:1.2">${__("Debit")}</div>
+								<div class="list-row-col text-right" style="flex:1.2">${__("Credit")}</div>
+								<div class="list-row-col" style="flex:1">${__("Status")}</div>
+							</div>
+							<div class="level-right" style="min-width:90px"></div>
+						</header>
+						<div class="gjv-results"></div>
+					</div></div>
 					<div class="more"></div>
 				</div>
 				<div class="gjv-view" style="display:none"></div>
-				<div class="gjv-new" style="display:none"></div>
 			</div>
 		`);
 		this.$list = $main.find(".gjv-list");
 		this.$view = $main.find(".gjv-view");
-		this.$new = $main.find(".gjv-new");
 
 		const mk = (df) => {
 			const $c = $("<div></div>").appendTo(this.$list.find(".gjv-filters"));
@@ -156,9 +160,7 @@ class GreenJournalVoucher {
 	route(name) {
 		if (name) return this.open(name);
 		this.$view.hide();
-		this.$new.hide();
 		this.$list.show();
-		this.clear_actions();
 		this.search(true);
 	}
 
@@ -176,25 +178,30 @@ class GreenJournalVoucher {
 				if (request !== this.request) return; // a newer search is running
 				const res = r.message || { rows: [], more: false };
 				const $tb = this.$list.find(".gjv-results");
-				const status = { 0: __("Draft"), 1: __("Submitted"), 2: __("Cancelled") };
+				const status = { 0: [__("Draft"), "red"], 1: [__("Submitted"), "blue"], 2: [__("Cancelled"), "red"] };
 				res.rows.forEach((v) => {
 					this.names.push(v.name);
-					$(`<tr class="pick">
-						<td><a>${frappe.utils.escape_html(v.name)}</a></td>
-						<td>${frappe.datetime.str_to_user(v.posting_date)}</td>
-						<td class="ar">${frappe.utils.escape_html(v.user_remark || "")}</td>
-						<td class="amt">${format_number(v.total_debit, null, 2)}</td>
-						<td class="amt">${format_number(v.total_credit, null, 2)}</td>
-						<td>${status[v.docstatus] || ""}</td>
-						<td class="amt"><a class="pr" target="_blank" href="${green_print_url(v.name)}">${__("Print")}</a> &nbsp;
-							<a class="pr" target="_blank" href="${green_pdf_url(v.name)}">${__("PDF")}</a></td></tr>`)
+					const st = status[v.docstatus] || ["", "gray"];
+					$(`<div class="list-row-container"><div class="level list-row gjv-pick">
+						<div class="level-left">
+							<div class="list-row-col" style="flex:1.3"><a>${frappe.utils.escape_html(v.name)}</a></div>
+							<div class="list-row-col" style="flex:1">${frappe.datetime.str_to_user(v.posting_date)}</div>
+							<div class="list-row-col ellipsis ar" style="flex:3">${frappe.utils.escape_html(v.user_remark || "")}</div>
+							<div class="list-row-col text-right" style="flex:1.2">${format_number(v.total_debit, null, 2)}</div>
+							<div class="list-row-col text-right" style="flex:1.2">${format_number(v.total_credit, null, 2)}</div>
+							<div class="list-row-col" style="flex:1"><span class="indicator-pill ${st[1]} ellipsis">${st[0]}</span></div>
+						</div>
+						<div class="level-right" style="min-width:90px">
+							<a class="pr" target="_blank" href="${green_print_url(v.name)}">${__("Print")}</a>&nbsp;&nbsp;
+							<a class="pr" target="_blank" href="${green_pdf_url(v.name)}">${__("PDF")}</a>
+						</div></div></div>`)
 						.appendTo($tb)
 						.on("click", () => frappe.set_route("green-journal-voucher", v.name))
 						.find("a.pr")
 						.on("click", (e) => e.stopPropagation());
 				});
 				this.start += res.rows.length;
-				if (!this.names.length) $tb.html(`<tr><td colspan="7" class="muted">${__("No vouchers found")}</td></tr>`);
+				if (!this.names.length) $tb.html(`<div class="muted">${__("No vouchers found")}</div>`);
 				const $more = this.$list.find(".more").empty();
 				if (res.more) $(`<button class="btn btn-default btn-sm">${__("Load more")}</button>`).appendTo($more).on("click", () => this.search(false));
 			},
@@ -205,25 +212,8 @@ class GreenJournalVoucher {
 		green_post("/api/method/green_einvoicing_ksa.api.export_vouchers", { filters: JSON.stringify(this.filters()) });
 	}
 
-	clear_actions() {
-		this.page.clear_primary_action && this.page.clear_primary_action();
-		this.page.clear_secondary_action && this.page.clear_secondary_action();
-	}
-
 	show_new() {
-		this.$list.hide();
-		this.$view.hide();
-		this.$new.show();
-		const $back = $(`<div class="bar"><button class="btn btn-default btn-sm">&larr; ${__("Back")}</button></div>`);
-		this.$new.empty().append($back);
-		$back.find("button").on("click", () => frappe.set_route("green-journal-voucher"));
-		const $body = $("<div></div>").appendTo(this.$new);
-		const entry = new GreenVoucherEntry($body, (res) => {
-			this.clear_actions();
-			frappe.set_route("green-journal-voucher", res.name);
-		});
-		this.page.set_primary_action(__("Submit"), () => entry.save(1));
-		this.page.set_secondary_action(__("Save as Draft"), () => entry.save(0));
+		frappe.new_doc("Journal Entry", { company: this.f.company.get_value() || undefined });
 	}
 
 	open(name) {
@@ -278,189 +268,6 @@ class GreenJournalVoucher {
 		this.$view.find(".b-open").on("click", () => frappe.set_route("Form", "Journal Entry", v.name));
 		this.$view.find(".b-xls").on("click", () => green_post("/api/method/green_einvoicing_ksa.api.export_vouchers", { name: v.name }));
 		this.$list.hide();
-		this.$new.hide();
 		this.$view.show();
-	}
-}
-
-class GreenVoucherEntry {
-	constructor(parent, on_done) {
-		this.parent = parent;
-		this.on_done = on_done;
-		this.rows = [];
-		this.build();
-	}
-
-	build() {
-		const $main = $(this.parent).empty();
-		$main.html(`
-			<div class="gjv" style="max-width:none">
-				<div class="cols">
-					<div class="f-company"></div>
-					<div class="f-date"></div>
-				</div>
-				<div class="form-section-gap"></div>
-				<div class="section-head">${__("Accounting Entries")}</div>
-				<div class="gjv-grid"><table>
-					<thead><tr>
-						<th style="width:34%">${__("Account")}</th>
-						<th>${__("Description")}</th>
-						<th class="amt" style="width:140px">${__("Debit")}</th>
-						<th class="amt" style="width:140px">${__("Credit")}</th>
-						<th style="width:34px"></th>
-					</tr></thead>
-					<tbody class="gjv-rows"></tbody>
-				</table></div>
-				<div style="margin:10px 0 4px"><button class="btn btn-default btn-sm add-row">${__("Add Row")}</button>
-					<span class="diff" style="margin-left:12px"></span></div>
-				<div class="cols" style="margin-top:12px">
-					<div class="f-tdebit"></div>
-					<div class="f-tcredit"></div>
-				</div>
-				<div class="form-section-gap"></div>
-				<div class="f-desc" style="margin-top:12px"></div>
-			</div>
-		`);
-		this.$root = $main.find(".gjv");
-
-		const mk = (sel, df) => frappe.ui.form.make_control({ df, parent: this.$root.find(sel), render_input: true });
-		this.company = mk(".f-company", { fieldtype: "Link", options: "Company", label: __("Company"), fieldname: "company", reqd: 1 });
-		this.date = mk(".f-date", { fieldtype: "Date", label: __("Posting Date"), fieldname: "posting_date", reqd: 1 });
-		this.tdebit = mk(".f-tdebit", { fieldtype: "Currency", label: __("Total Debit"), fieldname: "total_debit", read_only: 1 });
-		this.tcredit = mk(".f-tcredit", { fieldtype: "Currency", label: __("Total Credit"), fieldname: "total_credit", read_only: 1 });
-		this.desc = mk(".f-desc", { fieldtype: "Small Text", label: __("Remark"), fieldname: "description" });
-		this.desc.$input && this.desc.$input.css("height", "80px");
-		this.company.set_value(frappe.defaults.get_user_default("Company") || "");
-		this.date.set_value(frappe.datetime.get_today());
-
-		this.$rows = this.$root.find(".gjv-rows");
-		this.$root.find(".add-row").on("click", () => this.add_row(true));
-		this.add_row();
-		this.add_row();
-	}
-
-	add_row(balance) {
-		const row = {};
-		const $tr = $(`<tr>
-			<td><div class="c-acc"></div><div class="party c-party" style="display:none"></div></td>
-			<td><input type="text" class="form-control input-sm c-desc"></td>
-			<td><input type="number" step="0.01" min="0" class="form-control input-sm amt c-debit"></td>
-			<td><input type="number" step="0.01" min="0" class="form-control input-sm amt c-credit"></td>
-			<td class="x" title="${__("Remove")}">&times;</td>
-		</tr>`).appendTo(this.$rows);
-		row.$tr = $tr;
-
-		row.account = frappe.ui.form.make_control({
-			df: {
-				fieldtype: "Link",
-				options: "Account",
-				fieldname: "account",
-				placeholder: __("Account"),
-				get_query: () => ({ filters: { company: this.company.get_value(), is_group: 0 } }),
-				change: () => this.account_changed(row),
-			},
-			parent: $tr.find(".c-acc"),
-			render_input: true,
-			only_input: true,
-		});
-		row.party = null;
-
-		if (balance) {
-			const diff = this.totals().debit - this.totals().credit;
-			if (diff > 0.004) $tr.find(".c-credit").val(diff.toFixed(2));
-			else if (diff < -0.004) $tr.find(".c-debit").val((-diff).toFixed(2));
-		}
-		$tr.find(".c-debit").on("input", () => {
-			if (flt($tr.find(".c-debit").val())) $tr.find(".c-credit").val("");
-			this.refresh_totals();
-		});
-		$tr.find(".c-credit").on("input", () => {
-			if (flt($tr.find(".c-credit").val())) $tr.find(".c-debit").val("");
-			this.refresh_totals();
-		});
-		$tr.find(".x").on("click", () => {
-			if (this.rows.length <= 2) return;
-			this.rows = this.rows.filter((r) => r !== row);
-			$tr.remove();
-			this.refresh_totals();
-		});
-		this.rows.push(row);
-		this.refresh_totals();
-	}
-
-	account_changed(row) {
-		const account = row.account.get_value();
-		const $box = row.$tr.find(".c-party");
-		if (!account) {
-			$box.hide();
-			row.party_type = null;
-			return;
-		}
-		frappe.db.get_value("Account", account, "account_type").then((r) => {
-			const type = r && r.message && r.message.account_type;
-			const party_type = type === "Receivable" ? "Customer" : type === "Payable" ? "Supplier" : null;
-			row.party_type = party_type;
-			if (!party_type) return $box.hide();
-			if (!row.party) {
-				row.party = frappe.ui.form.make_control({
-					df: { fieldtype: "Link", options: party_type, fieldname: "party", placeholder: party_type },
-					parent: $box,
-					render_input: true,
-					only_input: true,
-				});
-			} else if (row.party.df.options !== party_type) {
-				row.party.df.options = party_type;
-				row.party.set_value("");
-				row.party.$input && row.party.$input.attr("placeholder", party_type);
-			}
-			$box.show();
-		});
-	}
-
-	totals() {
-		let debit = 0, credit = 0;
-		this.rows.forEach((r) => {
-			debit += flt(r.$tr.find(".c-debit").val());
-			credit += flt(r.$tr.find(".c-credit").val());
-		});
-		return { debit, credit };
-	}
-
-	refresh_totals() {
-		const t = this.totals();
-		const diff = flt(t.debit - t.credit, 2);
-		this.tdebit.set_value(t.debit);
-		this.tcredit.set_value(t.credit);
-		this.$root.find(".diff").html(
-			diff === 0
-				? `<span class="diff-ok">${__("Balanced")}</span>`
-				: `<span class="diff-bad">${__("Difference")}: ${format_number(Math.abs(diff), null, 2)}</span>`
-		);
-	}
-
-	save(submit) {
-		const lines = this.rows.map((r) => ({
-			account: r.account.get_value(),
-			description: r.$tr.find(".c-desc").val(),
-			debit: flt(r.$tr.find(".c-debit").val()),
-			credit: flt(r.$tr.find(".c-credit").val()),
-			party: r.party && r.party_type ? r.party.get_value() : null,
-		}));
-		frappe.call({
-			method: "green_einvoicing_ksa.api.create_voucher",
-			args: {
-				company: this.company.get_value(),
-				posting_date: this.date.get_value(),
-				description: this.desc.get_value(),
-				lines: lines,
-				submit: submit,
-			},
-			freeze: true,
-			callback: (r) => {
-				if (!r.message) return;
-				frappe.show_alert({ message: __("Voucher {0} saved.", [r.message.name]), indicator: "green" });
-				this.on_done && this.on_done(r.message);
-			},
-		});
 	}
 }
